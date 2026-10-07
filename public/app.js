@@ -341,22 +341,25 @@ async function openModal(card, keepScroll = false) {
   document.getElementById('modal-title').textContent = detail.title;
   document.getElementById('modal-meta').textContent = [card.repo, card.branch].filter(Boolean).join(' · ');
   setAppLink(document.getElementById('modal-open'), card.appLink);
-  const prs = document.getElementById('modal-prs');
-  prs.replaceChildren(
-    ...detail.prs.map((url) => {
-      const link = document.createElement('a');
-      link.href = url;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.textContent = url.replace(/^https?:\/\/github\.com\//, '');
-      return link;
-    }),
+  const externalLink = (url, text, className) => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = text;
+    if (className) link.className = className;
+    return link;
+  };
+  const shortUrl = (url) => url.replace(/^https?:\/\/github\.com\//, '');
+  document.getElementById('modal-prs').replaceChildren(
+    ...(card.repoUrl ? [externalLink(card.repoUrl, shortUrl(card.repoUrl), 'repo-link')] : []),
+    ...detail.prs.map((url) => externalLink(url, shortUrl(url))),
   );
   document.getElementById('modal-body').innerHTML = window.renderMarkdown(detail.body);
   // A refresh while the popup is open must not overwrite what the user is typing.
   if (!keepScroll || notes.cardId !== card.id) loadNotes(card.id, detail.notes);
   modalEl.hidden = false;
-  growNotes();
+  requestAnimationFrame(growNotes);
   panel.scrollTop = scroll;
 }
 
@@ -380,6 +383,10 @@ function loadNotes(cardId, text) {
 }
 
 function growNotes() {
+  if (!notesInput.value) {
+    notesInput.style.height = '';
+    return;
+  }
   notesInput.style.height = 'auto';
   notesInput.style.height = `${notesInput.scrollHeight + 2}px`;
 }

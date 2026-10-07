@@ -12,7 +12,7 @@ This README explains how it works, how to open it and what to configure in `~/.c
 Three local pieces, no dependencies beyond Node:
 
 1. **One file per conversation** under `data/`, keyed by the Claude Code `session_id`:
-   - `data/state/<id>.json`: status, repository, branch, worktree and timestamps. Only hooks
+   - `data/state/<id>.json`: status, repository, branch, worktree, the repository's web URL (from the `origin` remote, shown as a link in the popup) and timestamps. Only hooks
      write it.
    - `data/cards/<id>.md`: title, description, pull requests and the long Markdown explanation.
      Only the agent writes it, through `bin/update-card.js`.

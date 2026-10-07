@@ -31,11 +31,12 @@ run(() => {
     }
     patch.hostLookupDone = true;
   }
-  if (!state.repo) {
+  if (!state.repo || state.repoUrl === undefined) {
     const info = gitInfo(input.cwd || '');
-    patch.repo = info.repo || path.basename(input.cwd || '');
-    patch.worktree = info.worktree;
-    patch.branch = info.branch;
+    patch.repo = state.repo || info.repo || path.basename(input.cwd || '');
+    patch.worktree = state.worktree || info.worktree;
+    patch.branch = info.branch || state.branch;
+    patch.repoUrl = info.repoUrl;
   }
   writeState(id, patch);
 

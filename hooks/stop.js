@@ -49,5 +49,6 @@ run(() => {
     statusAt: now,
     updatedAt: now,
     branch: info.branch || state.branch,
+    repoUrl: info.repoUrl || state.repoUrl || '',
   });
 });

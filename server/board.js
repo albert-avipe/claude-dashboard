@@ -63,6 +63,7 @@ function toCard(id, state, card, userTitle) {
     description: card ? card.description : DEFAULT_DESCRIPTION,
     prs: card ? card.prs : [],
     repo: state.repo || '',
+    repoUrl: /^https:\/\//.test(state.repoUrl || '') ? state.repoUrl : '',
     branch: state.branch || '',
     worktree: state.worktree || '',
     status: state.status || 'ready',

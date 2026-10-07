@@ -137,7 +137,7 @@ Three levels of detail, from most to least visible:
 | --- | --- |
 | On the card | Title, repository, branch. Border or background colour by status. Long names wrap onto several lines instead of being cut. |
 | On hover (tooltip) | Short description, worktree, time of the last update. |
-| On click (popup) | The long explanation rendered as Markdown, and the pull request links. |
+| On click (popup) | The long explanation rendered as Markdown, a link to the repository's web page (from its `origin` remote), and the pull request links. |
 | On the card (hover) and in the popup | A link that opens the session in the Claude desktop app. |
 | On the card, bottom-right corner | A small icon when the user has written notes on it. |
 
