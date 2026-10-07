@@ -1,0 +1,143 @@
+# Claude Dashboard
+
+A local kanban board that shows every open Claude Code conversation on this machine: what
+each one is about, what state Claude is in (working, waiting for you, running something in
+the background, idle) and which column you left it in.
+
+The requirements and the decisions behind them are in [REQUIREMENTS.md](REQUIREMENTS.md).
+This README explains how it works, how to open it and what to configure in `~/.claude`.
+
+## How it works
+
+Three local pieces, no dependencies beyond Node:
+
+1. **One file per conversation** under `data/`, keyed by the Claude Code `session_id`:
+   - `data/state/<id>.json`: status, repository, branch, worktree and timestamps. Only hooks
+     write it.
+   - `data/cards/<id>.md`: title, description, pull requests and the long Markdown explanation.
+     Only the agent writes it, through `bin/update-card.js`.
+   - `data/notes/<id>.md`: your own notes on the card, typed in the popup and saved as you
+     type. Only the server writes it, and no hook or agent ever reads it. A card with notes
+     shows a small note icon in its bottom-right corner.
+   - `data/board.json`: what you decide on the board, which column each card is in and the
+     titles you edited. Only the server writes it, when you drag a card or edit a title.
+
+   The agent writes a card's title once, when it creates the card. After that the title is
+   yours: hover a card and click the pencil to edit it (Enter or clicking away saves, Escape
+   cancels, an empty title restores the agent's one). `update-card.js` ignores `--title` on a
+   card that already exists.
+2. **Claude Code hooks** that keep the mechanical part up to date without spending tokens:
+
+   | Event | Script | What it does |
+   | --- | --- | --- |
+   | `SessionStart` | `hooks/session-start.js` | Starts the server if it is not running |
+   | `UserPromptSubmit` | `hooks/user-prompt-submit.js` | Creates the card, sets *Processing*, tells the agent its `session_id` |
+   | `PreToolUse` (`AskUserQuestion`), `PermissionRequest`, `Notification` (`permission_prompt`) | `hooks/waiting.js` | Sets *Waiting* |
+   | `PostToolUse`, `PostToolUseFailure` | `hooks/resume.js` | Back to *Processing* if it was *Waiting* |
+   | `Stop` | `hooks/stop.js` | Sets *Ready* or *Background task*; if the agent did not update the card this turn, blocks the stop once and asks it to |
+   | `SessionEnd` | `hooks/session-end.js` | Sets *Ready* |
+
+   Subagents never touch the board. In plan mode the card update is not requested.
+3. **A global instruction** in `~/.claude/CLAUDE.md` telling every agent to update its card
+   with `bin/update-card.js` as the last step of every response. Card text (title,
+   description, Markdown) is written in the user's configured Claude language; the Markdown
+   section headings are always English. The prompt and `Stop` hooks repeat these rules in
+   every message, reading the language from `~/.claude/settings.json`, so a session that
+   started before the instruction existed still writes the card correctly.
+
+The **server** (`server/server.js`, plain Node, bound to `127.0.0.1` only) serves the page,
+reads `data/` and stores the column order. It also reconciles sessions with the Claude desktop
+app: an archived session moves to **Archived** and a deleted one disappears. It reads that from
+`%APPDATA%\Claude\claude-code-sessions\`, an undocumented format that a new app version may
+change.
+
+Each card links to its session in the desktop app: the arrow that appears on hover, or
+**Open in Claude** in the popup. The link is `claude://claude.ai/epitaxy/<app session id>`, a
+protocol the desktop app registers; the browser asks once whether to open the app. The app
+session id is the `hostSessionId` the prompt hook stores, so a card without it has no link.
+
+The page has four columns (**To do**, **Working on**, **On hold**, **Testing**), a status legend
+and the **Archived** section. It refreshes itself every 2 seconds.
+
+## The server
+
+You normally never start it yourself. The `SessionStart` hook runs whenever any Claude Code
+session starts or resumes: it checks whether something answers on the port and, if not,
+launches the server as a detached background process that outlives the hook and the session.
+Open <http://127.0.0.1:7777>.
+
+The hook cannot hurt the session:
+
+- It is declared `async`, so Claude Code does not wait for it.
+- It never fails: every error is swallowed and it always exits with code 0, in well under a
+  second.
+- If the server cannot start (port taken by another program, a crash), the session carries on
+  normally. Only the board is unavailable, and the page says it cannot reach the server.
+- The other hooks write the card files whether or not the server runs. Starting the server
+  later shows everything that happened in the meantime.
+
+By hand:
+
+```bash
+npm start
+```
+
+```bash
+npm stop
+```
+
+```bash
+npm run restart
+```
+
+`npm start` does nothing if the server is already running. After changing anything under
+`server/` or `lib/`, run `npm run restart`: the running process keeps the old code. Changes
+under `public/` only need a browser reload. `npm run serve` runs the server in the foreground,
+for debugging. The port can be changed with `CLAUDE_DASHBOARD_PORT`, but then the hooks need
+the same value.
+
+## Configuring `~/.claude`
+
+All the code lives in this repository. Only two things live outside it, because Claude Code
+reads them from a fixed place: the `hooks` block of `~/.claude/settings.json` and one section of
+`~/.claude/CLAUDE.md`. To apply both (idempotent; leaves a `.bak` copy of each file):
+
+```bash
+node setup/apply.js
+```
+
+What it writes comes from two templates: `setup/settings.hooks.json` (the hooks) and
+`setup/CLAUDE.md.section.md` (the agent instruction). Both use `{{REPO}}` where the
+repository's path goes, and `apply.js` fills in the path of the checkout it runs from, so the
+repository can live in any folder. If you move it, run `apply.js` again.
+
+Sessions that existed before the setup show up the first time you send them a prompt: running
+sessions reload the hooks on their own, and a resumed session gets them when it starts. A
+session you never write to again never gets a card. Such a session may not have the
+`CLAUDE.md` instruction loaded yet; it does not need it, because the line the prompt hook
+injects and the `Stop` hook's message tell the agent what to do.
+
+Requirement: Node on the `PATH`. Hooks run `node` directly, with no shell.
+
+## Layout
+
+```
+bin/        update-card.js (the agent's tool), ensure-server.js, stop-server.js, restart-server.js
+hooks/      one script per Claude Code event
+lib/        shared code: paths, state, cards, git, desktop app store
+server/     server.js (HTTP) and board.js (reconciliation and columns)
+public/     the page: index.html, app.js, styles.css, markdown.js
+setup/      settings.hooks.json, CLAUDE.md.section.md, apply.js
+data/       conversation data (not in git)
+```
+
+## Troubleshooting
+
+- **No card shows up.** A session only gets a card after its next prompt. Send one and look at
+  `data/state/`. If it is empty, run `claude --debug` and search for `claude-dashboard`.
+- **The page says it cannot reach the server.** Run `npm start`.
+- **A card stays in *Processing*.** If the session died without `SessionEnd`, there is no
+  timeout (by design); it goes back to *Ready* on that session's next turn.
+- **An archived session does not move to Archived.** Check that `hostSessionId` is in
+  `data/state/<id>.json` and listed in the app store's `archived-sessions.idx`.
+- **A hook fails.** It never breaks the session: errors go to stderr and it exits with code 0.

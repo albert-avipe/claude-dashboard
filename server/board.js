@@ -1,0 +1,178 @@
+'use strict';
+const { BOARD_FILE } = require('../lib/paths');
+const fs = require('fs');
+const { atomicWrite, readJson, readText } = require('../lib/fsutil');
+const { listStateIds, readState, removeSession, validId, notesFile } = require('../lib/state');
+const { readCard } = require('../lib/card');
+const { archivedSet, isDeleted } = require('../lib/desktop-sessions');
+
+const COLUMN_KEYS = ['todo', 'working', 'onhold', 'testing'];
+const MAX_TITLE = 200;
+const MAX_NOTES = 200 * 1024;
+const DEFAULT_TITLE = 'New conversation';
+const DEFAULT_DESCRIPTION =
+  'The agent is still processing the first prompt. The card will update when it finishes.';
+
+// board.json holds everything the user decides: column placement and edited titles.
+function readBoardFile() {
+  const stored = readJson(BOARD_FILE) || {};
+  const columns = {};
+  for (const key of COLUMN_KEYS) {
+    const ids = stored.columns && stored.columns[key];
+    columns[key] = Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
+  }
+  const titles = {};
+  if (stored.titles && typeof stored.titles === 'object') {
+    for (const [id, title] of Object.entries(stored.titles)) {
+      if (validId(id) && typeof title === 'string' && title.trim()) titles[id] = title;
+    }
+  }
+  return { columns, titles };
+}
+
+function writeBoardFile(board) {
+  atomicWrite(BOARD_FILE, JSON.stringify(board, null, 2));
+}
+
+function isArchived(state, archivedIds) {
+  return Boolean(state && state.hostSessionId && archivedIds.has(state.hostSessionId));
+}
+
+// The desktop app registers the claude:// protocol; this URL opens the session in it.
+function appLink(hostSessionId) {
+  return /^local_[0-9a-f-]+$/i.test(hostSessionId || '')
+    ? `claude://claude.ai/epitaxy/${hostSessionId}`
+    : '';
+}
+
+function hasNotes(id) {
+  try {
+    return fs.statSync(notesFile(id)).size > 0;
+  } catch {
+    return false;
+  }
+}
+
+function toCard(id, state, card, userTitle) {
+  return {
+    id,
+    hasNotes: hasNotes(id),
+    appLink: appLink(state.hostSessionId),
+    pending: !card,
+    title: userTitle || (card ? card.title : DEFAULT_TITLE),
+    description: card ? card.description : DEFAULT_DESCRIPTION,
+    prs: card ? card.prs : [],
+    repo: state.repo || '',
+    branch: state.branch || '',
+    worktree: state.worktree || '',
+    status: state.status || 'ready',
+    updatedAt: (card && card.updatedAt) || state.updatedAt || state.createdAt || 0,
+  };
+}
+
+function buildBoard() {
+  const archivedIds = archivedSet();
+  const stored = readBoardFile();
+  const live = [];
+  const archived = [];
+  const known = new Set();
+
+  for (const id of listStateIds()) {
+    const state = readState(id);
+    if (!state) continue;
+    if (isDeleted(id, state.hostSessionId)) {
+      removeSession(id);
+      continue;
+    }
+    known.add(id);
+    const card = toCard(id, state, readCard(id), stored.titles[id]);
+    if (isArchived(state, archivedIds)) archived.push({ ...card, status: null });
+    else live.push(card);
+  }
+  archived.sort((a, b) => b.updatedAt - a.updatedAt);
+
+  // Archived ids keep their stored column so an unarchived session returns to where it was.
+  const normalized = { columns: {}, titles: {} };
+  const placed = new Set();
+  for (const key of COLUMN_KEYS) {
+    normalized.columns[key] = stored.columns[key].filter(
+      (id) => known.has(id) && !placed.has(id) && placed.add(id),
+    );
+  }
+  for (const card of live) {
+    if (!placed.has(card.id)) {
+      normalized.columns.todo.push(card.id);
+      placed.add(card.id);
+    }
+  }
+  for (const [id, title] of Object.entries(stored.titles)) {
+    if (known.has(id)) normalized.titles[id] = title;
+  }
+  if (JSON.stringify(normalized) !== JSON.stringify(stored)) writeBoardFile(normalized);
+
+  const archivedCardIds = new Set(archived.map((card) => card.id));
+  const columns = {};
+  for (const key of COLUMN_KEYS) {
+    columns[key] = normalized.columns[key].filter((id) => !archivedCardIds.has(id));
+  }
+  return { cards: live, archived, columns };
+}
+
+function saveColumns(posted) {
+  if (!posted || typeof posted !== 'object') throw new Error('columns must be an object');
+  const known = new Set(listStateIds());
+  const archivedIds = archivedSet();
+  const stored = readBoardFile();
+  const columns = {};
+  const placed = new Set();
+  for (const key of COLUMN_KEYS) {
+    const ids = posted[key];
+    if (!Array.isArray(ids)) throw new Error(`column ${key} must be an array`);
+    columns[key] = ids.filter((id) => validId(id) && known.has(id) && !placed.has(id) && placed.add(id));
+  }
+  for (const key of COLUMN_KEYS) {
+    for (const id of stored.columns[key]) {
+      if (known.has(id) && !placed.has(id) && isArchived(readState(id), archivedIds)) {
+        columns[key].push(id);
+        placed.add(id);
+      }
+    }
+  }
+  writeBoardFile({ columns, titles: stored.titles });
+}
+
+// An empty title removes the user's title and shows the one the agent wrote.
+function saveTitle(id, title) {
+  if (!validId(id) || !readState(id)) throw new Error('unknown card');
+  if (typeof title !== 'string') throw new Error('title must be a string');
+  const clean = title.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
+  const stored = readBoardFile();
+  if (clean) stored.titles[id] = clean;
+  else delete stored.titles[id];
+  writeBoardFile(stored);
+}
+
+// Notes are the user's own; no hook or agent reads them. Empty notes remove the file.
+function saveNotes(id, notes) {
+  if (!validId(id) || !readState(id)) throw new Error('unknown card');
+  if (typeof notes !== 'string') throw new Error('notes must be a string');
+  if (notes.length > MAX_NOTES) throw new Error('notes too long');
+  if (notes.trim()) {
+    atomicWrite(notesFile(id), notes);
+  } else {
+    try {
+      fs.unlinkSync(notesFile(id));
+    } catch {}
+  }
+}
+
+function getCardDetail(id) {
+  if (!validId(id)) return null;
+  const card = readCard(id);
+  if (!card) return null;
+  const title = readBoardFile().titles[id] || card.title;
+  const notes = readText(notesFile(id)) || '';
+  return { id, title, prs: card.prs, updatedAt: card.updatedAt, body: card.body, notes };
+}
+
+module.exports = { buildBoard, saveColumns, saveTitle, saveNotes, getCardDetail, COLUMN_KEYS };

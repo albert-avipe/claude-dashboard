@@ -1,0 +1,12 @@
+{
+  "name": "claude-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local kanban dashboard for Claude Code sessions",
+  "scripts": {
+    "start": "node bin/ensure-server.js",
+    "stop": "node bin/stop-server.js",
+    "restart": "node bin/restart-server.js",
+    "serve": "node server/server.js"
+  }
+}
