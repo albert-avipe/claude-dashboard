@@ -86,8 +86,7 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
 .card-meta[hidden] { display: none; }
 .card-repo::before { content: 'repo '; opacity: 0.6; }
 .card-branch::before { content: 'branch '; opacity: 0.6; }
-.card-title { overflow-wrap: anywhere; position: relative; padding-right: 40px; }
-.card-actions { position: absolute; top: -2px; right: -4px; display: flex; }
+.card-title { overflow-wrap: anywhere; padding-right: 18px; }
 .card-action {
   background: none;
   border: 0;
@@ -98,12 +97,17 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
   cursor: pointer;
   opacity: 0;
 }
+.card-edit { display: inline-block; margin-left: 2px; font-weight: 400; vertical-align: 0; }
+.card-open { position: absolute; top: 7px; right: 6px; }
 .card-action[hidden] { display: none; }
 .card:hover .card-action, .card-action:focus-visible { opacity: 1; }
 .card-action:hover { color: var(--text); }
 a.card-action { text-decoration: none; font-style: normal; }
+.card.status-none .card-title-input { width: 100%; }
 .card-title-input {
-  width: 100%;
+  display: inline-block;
+  vertical-align: middle;
+  width: calc(100% - 15px);
   font: inherit;
   font-weight: 600;
   color: var(--text);

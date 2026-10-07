@@ -56,7 +56,7 @@ Each card links to its session in the desktop app: the arrow that appears on hov
 protocol the desktop app registers; the browser asks once whether to open the app. The app
 session id is the `hostSessionId` the prompt hook stores, so a card without it has no link.
 
-The page has four columns (**To do**, **Working on**, **On hold**, **Testing**), a status legend
+The page has four columns (**To do**, **On hold**, **Working on**, **Testing**), a status legend
 and the **Archived** section. It refreshes itself every 2 seconds.
 
 ## The server

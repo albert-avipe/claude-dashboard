@@ -1,8 +1,8 @@
 'use strict';
 const COLUMNS = [
   ['todo', 'To do'],
-  ['working', 'Working on'],
   ['onhold', 'On hold'],
+  ['working', 'Working on'],
   ['testing', 'Testing'],
 ];
 const STATUSES = {
@@ -72,18 +72,18 @@ function titleSpan(text) {
   return span;
 }
 
-function cardActions(el) {
-  const actions = document.createElement('span');
-  actions.className = 'card-actions';
-
+function openInClaudeLink() {
   const open = document.createElement('a');
   open.className = 'card-action card-open';
   open.title = 'Open this session in Claude';
   open.textContent = '↗';
   open.draggable = false;
+  open.hidden = true;
   open.addEventListener('click', (event) => event.stopPropagation());
-  setAppLink(open, el._data && el._data.appLink);
+  return open;
+}
 
+function editButton(el) {
   const edit = document.createElement('button');
   edit.className = 'card-action card-edit';
   edit.type = 'button';
@@ -93,9 +93,7 @@ function cardActions(el) {
     event.stopPropagation();
     startTitleEdit(el);
   });
-
-  actions.append(open, edit);
-  return actions;
+  return edit;
 }
 
 function setAppLink(link, url) {
@@ -109,7 +107,7 @@ function createCard(isArchived) {
   el.className = 'card';
   const title = document.createElement('div');
   title.className = 'card-title';
-  title.append(titleSpan(''), cardActions(el));
+  title.append(titleSpan(''), editButton(el));
   const repo = document.createElement('div');
   repo.className = 'card-meta card-repo';
   const branch = document.createElement('div');
@@ -124,7 +122,7 @@ function createCard(isArchived) {
     '<path d="M5.5 7h5M5.5 9.5h5M5.5 12h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
     '</svg>';
   notesMark.hidden = true;
-  el.append(title, repo, branch, notesMark);
+  el.append(title, repo, branch, notesMark, openInClaudeLink());
   el.draggable = !isArchived;
 
   el.addEventListener('mouseenter', (event) => showTip(el, event));
@@ -161,7 +159,7 @@ function updateCard(el, card, isArchived) {
   el.classList.toggle('has-notes', Boolean(card.hasNotes));
   if (!el._editing) {
     title.firstChild.textContent = card.title;
-    setAppLink(title.querySelector('.card-open'), card.appLink);
+    setAppLink(el.querySelector('.card-open'), card.appLink);
   }
   repo.textContent = card.repo;
   repo.hidden = !card.repo;
@@ -197,7 +195,7 @@ function startTitleEdit(el) {
     }
     title.replaceChildren(
       titleSpan(save && value.trim() ? value.trim() : el._data.title),
-      cardActions(el),
+      editButton(el),
     );
     el._editing = false;
     el.draggable = !el._archived;

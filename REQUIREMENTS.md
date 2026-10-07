@@ -124,7 +124,7 @@ Decisions:
 ### 5.1 Layout
 
 - Local web page, designed for **full screen**, always in **dark mode**. Browser: Brave.
-- Four columns side by side: **To do**, **Working on**, **On hold**, **Testing**.
+- Four columns side by side: **To do**, **On hold**, **Working on**, **Testing**.
 - Below the columns, a **legend** of status colours.
 - Below the legend, an **Archived** section with the cards of archived sessions, unobtrusive.
   Archived cards have no status or colour (§4), which is why the legend sits above them.
