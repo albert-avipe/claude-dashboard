@@ -67,13 +67,22 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
 .card.status-background .card-title::before,
 .card.status-waiting .card-title::before {
   content: '';
-  display: inline-block;
+  position: absolute;
+  left: 0;
+  top: 6px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  margin-right: 7px;
-  vertical-align: 1px;
   background: currentColor;
+}
+.card.editing .card-title::before { top: 9px; }
+/* The status dot hangs in the left padding so wrapped title lines align with the first one. */
+.card.status-processing .card-title,
+.card.status-ready .card-title,
+.card.status-background .card-title,
+.card.status-waiting .card-title {
+  position: relative;
+  padding-left: 15px;
 }
 .card.status-processing .card-title::before { color: var(--processing); animation: pulse 1.4s ease-in-out infinite; }
 .card.status-ready .card-title::before { color: var(--ready); }
@@ -97,17 +106,16 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
   cursor: pointer;
   opacity: 0;
 }
-.card-edit { display: inline-block; margin-left: 2px; font-weight: 400; vertical-align: 0; }
+/* Zero width so the pencil never wraps onto a line of its own; it overflows into the title's right padding. */
+.card-edit { display: inline-block; width: 0; padding: 0; margin-left: 5px; overflow: visible; font-weight: 400; vertical-align: 0; }
 .card-open { position: absolute; top: 7px; right: 6px; }
 .card-action[hidden] { display: none; }
 .card:hover .card-action, .card-action:focus-visible { opacity: 1; }
 .card-action:hover { color: var(--text); }
 a.card-action { text-decoration: none; font-style: normal; }
-.card.status-none .card-title-input { width: 100%; }
 .card-title-input {
-  display: inline-block;
-  vertical-align: middle;
-  width: calc(100% - 15px);
+  display: block;
+  width: 100%;
   font: inherit;
   font-weight: 600;
   color: var(--text);

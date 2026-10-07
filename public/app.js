@@ -153,7 +153,7 @@ function updateCard(el, card, isArchived) {
   el._data = card;
   el.dataset.id = card.id;
   const status = isArchived ? 'none' : card.status || 'none';
-  el.className = `card status-${status}${card.pending ? ' pending' : ''}${el === dragging ? ' dragging' : ''}`;
+  el.className = `card status-${status}${card.pending ? ' pending' : ''}${el === dragging ? ' dragging' : ''}${el._editing ? ' editing' : ''}`;
   const [title, repo, branch, notesMark] = el.children;
   notesMark.hidden = !card.hasNotes;
   el.classList.toggle('has-notes', Boolean(card.hasNotes));
@@ -170,6 +170,7 @@ function updateCard(el, card, isArchived) {
 function startTitleEdit(el) {
   if (el._editing) return;
   el._editing = true;
+  el.classList.add('editing');
   el.draggable = false;
   hideTip();
   const title = el.firstChild;
@@ -198,6 +199,7 @@ function startTitleEdit(el) {
       editButton(el),
     );
     el._editing = false;
+    el.classList.remove('editing');
     el.draggable = !el._archived;
     poll();
   };
