@@ -315,6 +315,69 @@ searchInput.addEventListener('keydown', (event) => {
 });
 statusFilter.addEventListener('change', applyFilters);
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const archivedGroups = new Map();
+
+function startOfDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+// Groups like the Claude app's sidebar: one per day for the last week, then "Older".
+function archivedGroupOf(timestamp, today) {
+  const day = startOfDay(new Date(timestamp || 0));
+  const daysAgo = Math.round((today - day) / DAY_MS);
+  if (daysAgo <= 0) return { key: 'today', label: 'Today' };
+  if (daysAgo === 1) return { key: 'yesterday', label: 'Yesterday' };
+  if (daysAgo < 7) {
+    return {
+      key: `day-${day.getFullYear()}-${day.getMonth()}-${day.getDate()}`,
+      label: day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    };
+  }
+  return { key: 'older', label: 'Older' };
+}
+
+// Archived cards arrive sorted by last update, newest first, so groups come out in order too.
+function renderArchivedGroups(archived) {
+  const today = startOfDay(new Date());
+  const order = [];
+  const idsByGroup = new Map();
+  for (const card of archived) {
+    const group = archivedGroupOf(card.updatedAt, today);
+    if (!idsByGroup.has(group.key)) {
+      idsByGroup.set(group.key, []);
+      order.push(group);
+    }
+    idsByGroup.get(group.key).push(card.id);
+  }
+
+  let previous = null;
+  for (const group of order) {
+    let entry = archivedGroups.get(group.key);
+    if (!entry) {
+      const section = document.createElement('section');
+      section.className = 'archived-group';
+      const heading = document.createElement('h3');
+      const grid = document.createElement('div');
+      grid.className = 'archived-grid';
+      section.append(heading, grid);
+      entry = { section, heading, grid };
+      archivedGroups.set(group.key, entry);
+    }
+    entry.heading.textContent = group.label;
+    const expected = previous ? previous.nextSibling : archivedEl.firstChild;
+    if (entry.section !== expected) archivedEl.insertBefore(entry.section, expected);
+    placeInOrder(entry.grid, idsByGroup.get(group.key));
+    previous = entry.section;
+  }
+  for (const [key, entry] of archivedGroups) {
+    if (!idsByGroup.has(key)) {
+      entry.section.remove();
+      archivedGroups.delete(key);
+    }
+  }
+}
+
 function render(data) {
   latest = data;
   const seen = new Set();
@@ -342,8 +405,8 @@ function render(data) {
 
   if (!dragging && !saving) {
     for (const [key] of COLUMNS) placeInOrder(containers.get(key).cards, data.columns[key] || []);
-    placeInOrder(archivedEl, data.archived.map((card) => card.id));
   }
+  renderArchivedGroups(data.archived);
   updateCounts();
   applyFilters();
   document.getElementById('archived-count').textContent = String(data.archived.length);

@@ -57,7 +57,8 @@ protocol the desktop app registers; the browser asks once whether to open the ap
 session id is the `hostSessionId` the prompt hook stores, so a card without it has no link.
 
 The page has four columns (**To do**, **On hold**, **Working on**, **Testing**), a status legend
-and the **Archived** section. It refreshes itself every 2 seconds.
+and the **Archived** section, grouped by the day of each card's last update for the last week
+(Today, Yesterday, Oct 5…) and under Older beyond that. It refreshes itself every 2 seconds.
 
 The search box and the status dropdown below the title fade out every card that does not match,
 so the matches stand out. The search looks at titles, descriptions, repositories and branches,

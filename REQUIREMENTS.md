@@ -151,7 +151,9 @@ Three levels of detail, from most to least visible:
     the title restores the one the agent wrote.
   - **Writing notes** in the popup: free text for the user only, saved automatically. The
     agent never sees them.
-- **Archived** cards cannot be dragged; they sort themselves (by last update). Their title can
+- **Archived** cards cannot be dragged; they sort themselves (by last update) and are grouped
+  like the Claude app's sidebar: one group per day for the last week (Today, Yesterday, Oct 5…)
+  and the rest under Older. Their title can
   still be edited.
 - Column, position, edited titles and notes persist across page reloads.
 - Everything else is read-only: description and Markdown are not edited from the board.
