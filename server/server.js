@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { ROOT, PORT } = require('../lib/paths');
 const { buildBoard, saveColumns, saveTitle, saveNotes, getCardDetail } = require('./board');
+const { APP_ID } = require('../lib/server-probe');
 
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const MAX_BODY = 1024 * 1024;
@@ -71,6 +72,7 @@ async function handle(req, res) {
   if (!hostAllowed(req)) return sendJson(res, 403, { error: 'forbidden host' });
   const { pathname } = new URL(req.url, 'http://localhost');
 
+  if (req.method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { app: APP_ID });
   if (req.method === 'GET' && pathname === '/api/board') return sendJson(res, 200, buildBoard());
 
   const cardMatch = /^\/api\/card\/([A-Za-z0-9_-]+)$/.exec(pathname);

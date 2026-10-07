@@ -68,15 +68,21 @@ status, so they always fade while a status is selected.
 ## The server
 
 You normally never start it yourself. The `SessionStart` hook runs whenever any Claude Code
-session starts or resumes: it checks whether something answers on the port and, if not,
-launches the server as a detached background process that outlives the hook and the session.
-Open <http://127.0.0.1:7777>.
+session starts or resumes. It asks port 7777 who is there: the server answers on
+`/api/health` with its own name, so the hook tells the dashboard apart from any other program.
+If the dashboard already runs, nothing happens; if the port is free, it launches the server as
+a detached background process that outlives the hook and the session. Open
+<http://127.0.0.1:7777>.
+
+The port is always the same, so the page can be bookmarked. If another program holds it, the
+server does not start, and the reason is written to `data/server-error.txt`; `npm start` prints
+the same message. The file disappears as soon as the server is up again.
 
 The hook cannot hurt the session:
 
 - It is declared `async`, so Claude Code does not wait for it.
-- It never fails: every error is swallowed and it always exits with code 0, in well under a
-  second.
+- It never fails: every error is swallowed and it always exits with code 0, in a fraction of a
+  second (up to three seconds the one time it waits for a server it just launched).
 - If the server cannot start (port taken by another program, a crash), the session carries on
   normally. Only the board is unavailable, and the page shows the time of its last update in red.
 - The other hooks write the card files whether or not the server runs. Starting the server
@@ -96,7 +102,9 @@ npm stop
 npm run restart
 ```
 
-`npm start` does nothing if the server is already running. After changing anything under
+`npm start` does nothing if the server is already running, and says so when another program
+holds the port. `npm stop` only ever stops the dashboard, never another program on the port.
+After changing anything under
 `server/` or `lib/`, run `npm run restart`: the running process keeps the old code. Changes
 under `public/` only need a browser reload. `npm run serve` runs the server in the foreground,
 for debugging. The port can be changed with `CLAUDE_DASHBOARD_PORT`, but then the hooks need
@@ -130,7 +138,7 @@ Requirement: Node on the `PATH`. Hooks run `node` directly, with no shell.
 ```
 bin/        update-card.js (the agent's tool), ensure-server.js, stop-server.js, restart-server.js
 hooks/      one script per Claude Code event
-lib/        shared code: paths, state, cards, git, desktop app store
+lib/        shared code: paths, state, cards, git, desktop app store, server probe
 server/     server.js (HTTP) and board.js (reconciliation and columns)
 public/     the page: index.html, app.js, styles.css, markdown.js
 setup/      settings.hooks.json, CLAUDE.md.section.md, apply.js
@@ -141,7 +149,7 @@ data/       conversation data (not in git)
 
 - **No card shows up.** A session only gets a card after its next prompt. Send one and look at
   `data/state/`. If it is empty, run `claude --debug` and search for `claude-dashboard`.
-- **The update time at the top right is red.** The page has not reached the server for over a minute (an open page shows "Updated now" while all is well). Run `npm start`.
+- **The update time at the top right is red.** The page has not reached the server for over a minute (an open page shows "Updated now" while all is well). Run `npm start`; if it says the port is taken, `data/server-error.txt` holds the same explanation.
 - **A card stays in *Processing*.** If the session died without `SessionEnd`, there is no
   timeout (by design); it goes back to *Ready* on that session's next turn.
 - **An archived session does not move to Archived.** Check that `hostSessionId` is in
