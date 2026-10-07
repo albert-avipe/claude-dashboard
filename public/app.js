@@ -325,6 +325,21 @@ async function saveColumns() {
   }
 }
 
+function externalLink(url, text) {
+  const link = document.createElement('a');
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = text;
+  return link;
+}
+
+// "owner/repo #123" for a GitHub pull request URL; any other URL is shown without its scheme.
+function pullRequestLabel(url) {
+  const match = /^https?:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/.exec(url);
+  return match ? `${match[1]} #${match[2]}` : url.replace(/^https?:\/\//, '');
+}
+
 async function openModal(card, keepScroll = false) {
   openCardId = card.id;
   openStamp = card.updatedAt;
@@ -339,22 +354,16 @@ async function openModal(card, keepScroll = false) {
   const panel = modalEl.firstElementChild;
   const scroll = keepScroll ? panel.scrollTop : 0;
   document.getElementById('modal-title').textContent = detail.title;
-  document.getElementById('modal-meta').textContent = [card.repo, card.branch].filter(Boolean).join(' · ');
+  const meta = [];
+  if (card.repo) meta.push(card.repoUrl ? externalLink(card.repoUrl, card.repo) : card.repo);
+  if (card.branch) meta.push(card.branch);
+  document
+    .getElementById('modal-meta')
+    .replaceChildren(...meta.flatMap((part, i) => (i ? [' · ', part] : [part])));
   setAppLink(document.getElementById('modal-open'), card.appLink);
-  const externalLink = (url, text, className) => {
-    const link = document.createElement('a');
-    link.href = url;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.textContent = text;
-    if (className) link.className = className;
-    return link;
-  };
-  const shortUrl = (url) => url.replace(/^https?:\/\/github\.com\//, '');
-  document.getElementById('modal-prs').replaceChildren(
-    ...(card.repoUrl ? [externalLink(card.repoUrl, shortUrl(card.repoUrl), 'repo-link')] : []),
-    ...detail.prs.map((url) => externalLink(url, shortUrl(url))),
-  );
+  document
+    .getElementById('modal-prs')
+    .replaceChildren(...detail.prs.map((url) => externalLink(url, pullRequestLabel(url))));
   document.getElementById('modal-body').innerHTML = window.renderMarkdown(detail.body);
   // A refresh while the popup is open must not overwrite what the user is typing.
   if (!keepScroll || notes.cardId !== card.id) loadNotes(card.id, detail.notes);

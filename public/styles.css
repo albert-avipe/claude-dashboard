@@ -182,8 +182,8 @@ a.card-action { text-decoration: none; font-style: normal; }
 }
 .notes-input:focus { outline: none; border-color: var(--processing); border-left-color: var(--waiting); }
 
-.modal-prs a.repo-link { border-color: var(--ready); }
-.modal-prs a.repo-link::before { content: 'repo '; color: var(--muted); }
+.modal-meta a { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
+.modal-meta a:hover { color: #58a6ff; }
 
 .markdown a, .modal-prs a { color: #58a6ff; text-decoration: none; }
 .markdown a:hover, .modal-prs a:hover { text-decoration: underline; }
