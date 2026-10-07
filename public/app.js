@@ -270,6 +270,51 @@ function placeInOrder(container, ids) {
   }
 }
 
+const searchInput = document.getElementById('search');
+const statusFilter = document.getElementById('status-filter');
+const filterCount = document.getElementById('search-count');
+
+for (const [value, [label]] of Object.entries(STATUSES)) {
+  statusFilter.append(new Option(label, value));
+}
+
+// Case- and accent-insensitive, so "sessio" finds "sessió".
+function normalizeText(text) {
+  return String(text || '')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+}
+
+// A card matches when every word of the query appears in its title, description, repository
+// or branch (never the Markdown body) and, if a status is selected, it has that status.
+// Archived cards have no status, so a status filter never matches them.
+function applyFilters() {
+  const terms = normalizeText(searchInput.value).split(/\s+/).filter(Boolean);
+  const status = statusFilter.value;
+  const active = terms.length > 0 || Boolean(status);
+  let matches = 0;
+  for (const el of cardEls.values()) {
+    const card = el._data;
+    const haystack = normalizeText([card.title, card.description, card.repo, card.branch].join('\n'));
+    const hit =
+      terms.every((term) => haystack.includes(term)) &&
+      (!status || (!el._archived && card.status === status));
+    el.classList.toggle('filter-miss', active && !hit);
+    if (hit) matches++;
+  }
+  filterCount.textContent = active ? `${matches} of ${cardEls.size}` : '';
+}
+
+searchInput.addEventListener('input', applyFilters);
+searchInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    searchInput.value = '';
+    applyFilters();
+  }
+});
+statusFilter.addEventListener('change', applyFilters);
+
 function render(data) {
   latest = data;
   const seen = new Set();
@@ -300,6 +345,7 @@ function render(data) {
     placeInOrder(archivedEl, data.archived.map((card) => card.id));
   }
   updateCounts();
+  applyFilters();
   document.getElementById('archived-count').textContent = String(data.archived.length);
 
   if (openCardId) {
@@ -435,16 +481,27 @@ notesInput.addEventListener('input', () => {
 notesInput.addEventListener('blur', () => saveNotes());
 window.addEventListener('pagehide', () => saveNotes({ keepalive: true }));
 
+const STALE_AFTER_MS = 60 * 1000;
+let lastUpdatedAt = 0;
+
 async function poll() {
   try {
     const response = await fetch('/api/board', { cache: 'no-store' });
+    if (!response.ok) throw new Error(String(response.status));
     render(await response.json());
-    syncEl.textContent = `Updated ${new Date().toLocaleTimeString('en-GB')}`;
-    syncEl.classList.remove('offline');
-  } catch {
-    syncEl.textContent = 'Cannot reach the dashboard server';
-    syncEl.classList.add('offline');
-  }
+    lastUpdatedAt = Date.now();
+  } catch {}
+  showSyncState();
+}
+
+// Runs on its own timer as well as after each poll, so the label turns stale even when every
+// request to the server is failing.
+function showSyncState() {
+  const stale = Date.now() - lastUpdatedAt >= STALE_AFTER_MS;
+  if (!lastUpdatedAt) syncEl.textContent = 'Cannot reach the dashboard server';
+  else if (stale) syncEl.textContent = `Updated ${new Date(lastUpdatedAt).toLocaleTimeString('en-GB')}`;
+  else syncEl.textContent = 'Updated now';
+  syncEl.classList.toggle('stale', stale);
 }
 
 document.getElementById('modal-close').addEventListener('click', closeModal);
@@ -458,3 +515,4 @@ document.addEventListener('keydown', (event) => {
 buildColumns();
 poll();
 setInterval(poll, POLL_MS);
+setInterval(showSyncState, 1000);

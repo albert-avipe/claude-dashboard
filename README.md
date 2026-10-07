@@ -59,6 +59,12 @@ session id is the `hostSessionId` the prompt hook stores, so a card without it h
 The page has four columns (**To do**, **On hold**, **Working on**, **Testing**), a status legend
 and the **Archived** section. It refreshes itself every 2 seconds.
 
+The search box and the status dropdown below the title fade out every card that does not match,
+so the matches stand out. The search looks at titles, descriptions, repositories and branches,
+never at the Markdown body, ignores case and accents, and requires every word typed; Escape
+clears it. The two combine: a card stands out only when it matches both. Archived cards have no
+status, so they always fade while a status is selected.
+
 ## The server
 
 You normally never start it yourself. The `SessionStart` hook runs whenever any Claude Code
@@ -72,7 +78,7 @@ The hook cannot hurt the session:
 - It never fails: every error is swallowed and it always exits with code 0, in well under a
   second.
 - If the server cannot start (port taken by another program, a crash), the session carries on
-  normally. Only the board is unavailable, and the page says it cannot reach the server.
+  normally. Only the board is unavailable, and the page shows the time of its last update in red.
 - The other hooks write the card files whether or not the server runs. Starting the server
   later shows everything that happened in the meantime.
 
@@ -135,7 +141,7 @@ data/       conversation data (not in git)
 
 - **No card shows up.** A session only gets a card after its next prompt. Send one and look at
   `data/state/`. If it is empty, run `claude --debug` and search for `claude-dashboard`.
-- **The page says it cannot reach the server.** Run `npm start`.
+- **The update time at the top right is red.** The page has not reached the server for over a minute (an open page shows "Updated now" while all is well). Run `npm start`.
 - **A card stays in *Processing*.** If the session died without `SessionEnd`, there is no
   timeout (by design); it goes back to *Ready* on that session's next turn.
 - **An archived session does not move to Archived.** Check that `hostSessionId` is in

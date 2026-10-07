@@ -8,10 +8,31 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <header>
+    <header class="page-header">
       <h1>Claude Dashboard</h1>
       <span id="sync" class="sync"></span>
     </header>
+    <hr class="divider" />
+    <div class="toolbar">
+      <div class="search">
+        <svg class="search-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" stroke-width="1.6" />
+          <path d="M10.6 10.6 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search dashboard"
+          aria-label="Search dashboard"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </div>
+      <select id="status-filter" class="status-filter" aria-label="Filter by status">
+        <option value="">All statuses</option>
+      </select>
+      <span id="search-count" class="search-count"></span>
+    </div>
     <main id="board"></main>
     <section id="legend" class="legend" aria-label="Status legend"></section>
     <section class="archived-section">

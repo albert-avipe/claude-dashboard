@@ -156,7 +156,20 @@ Three levels of detail, from most to least visible:
 - Column, position, edited titles and notes persist across page reloads.
 - Everything else is read-only: description and Markdown are not edited from the board.
 
-### 5.4 Refresh
+### 5.4 Search and status filter
+
+Below the page title and a horizontal separator, a search box with a magnifier icon and, to its
+right, a status dropdown.
+
+- The search matches the text typed against each card's title, short description, repository
+  and branch, never against the Markdown body.
+- The dropdown picks one status (or all of them).
+- Cards that do not match both fade out so the ones that do stand out; nothing moves or
+  disappears. Neither filter is saved.
+
+All four columns are as tall as the tallest one.
+
+### 5.5 Refresh
 
 The page **refreshes on its own** while it is open: a new card or a status change shows up
 within a few seconds without pressing F5. A refresh never loses the scroll position nor closes
