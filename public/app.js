@@ -155,7 +155,7 @@ function createCard(isArchived) {
       'Has notes',
     ),
   );
-  el.append(title, repo, branch, icons, openInClaudeLink());
+  el.append(title, repo, branch, icons, openInClaudeLink(), dismissButton(el));
   el.draggable = !isArchived;
 
   el.addEventListener('mouseenter', (event) => showTip(el, event));
@@ -186,7 +186,7 @@ function updateCard(el, card, isArchived) {
   el._data = card;
   el.dataset.id = card.id;
   const status = isArchived ? 'none' : card.status || 'none';
-  el.className = `card status-${status}${card.pending ? ' pending' : ''}${el === dragging ? ' dragging' : ''}${el._editing ? ' editing' : ''}`;
+  el.className = `card status-${status}${card.pending ? ' pending' : ''}${el === dragging ? ' dragging' : ''}${el._editing ? ' editing' : ''}${card.attention ? ' attention' : ''}`;
   const [title, repo, branch] = el.children;
   el.querySelector('.card-notes').hidden = !card.hasNotes;
   updatePullRequestIcon(el.querySelector('.card-pr'), card);
@@ -316,19 +316,23 @@ function normalizeText(text) {
 }
 
 // A card matches when every word of the query appears in its title, description, repository
-// or branch. The Markdown body is deliberately left out.
+// or branch. The Markdown body is deliberately left out. Archived cards fade like the rest
+// but are left out of the count, which covers the columns only.
 function applyFilters() {
   const terms = normalizeText(searchInput.value).split(/\s+/).filter(Boolean);
   const active = terms.length > 0;
   let matches = 0;
+  let total = 0;
   for (const el of cardEls.values()) {
     const card = el._data;
     const haystack = normalizeText([card.title, card.description, card.repo, card.branch].join('\n'));
     const hit = terms.every((term) => haystack.includes(term));
     el.classList.toggle('filter-miss', active && !hit);
+    if (el._archived) continue;
+    total++;
     if (hit) matches++;
   }
-  filterCount.textContent = active ? `${matches} of ${cardEls.size}` : '';
+  filterCount.textContent = active ? `${matches} of ${total}` : '';
 }
 
 searchInput.addEventListener('input', applyFilters);
@@ -473,6 +477,32 @@ function pullRequestLabel(url) {
   return match ? `${match[1]} #${match[2]}` : url.replace(/^https?:\/\//, '');
 }
 
+// Clears a card's highlight straight away and tells the server, which keeps it cleared until
+// Claude hands the turn back again. Only the ✓ buttons, on the card and in its popup, call this.
+function markSeen(el) {
+  if (!el._data.attention) return;
+  el._data.attention = false;
+  el.classList.remove('attention');
+  fetch('/api/seen', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: el.dataset.id }),
+  }).catch(() => {});
+}
+
+function dismissButton(el) {
+  const button = document.createElement('button');
+  button.className = 'card-action card-dismiss';
+  button.type = 'button';
+  button.title = 'Mark as seen';
+  button.textContent = '✓';
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    markSeen(el);
+  });
+  return button;
+}
+
 async function openModal(card, keepScroll = false) {
   openCardId = card.id;
   openStamp = card.updatedAt;
@@ -494,6 +524,7 @@ async function openModal(card, keepScroll = false) {
     .getElementById('modal-meta')
     .replaceChildren(...meta.flatMap((part, i) => (i ? [' · ', part] : [part])));
   setAppLink(document.getElementById('modal-open'), card.appLink);
+  document.getElementById('modal-seen').hidden = !card.attention;
   document
     .getElementById('modal-prs')
     .replaceChildren(
@@ -600,6 +631,11 @@ function showSyncState() {
 }
 
 document.getElementById('modal-close').addEventListener('click', closeModal);
+document.getElementById('modal-seen').addEventListener('click', (event) => {
+  const el = cardEls.get(openCardId);
+  if (el) markSeen(el);
+  event.currentTarget.hidden = true;
+});
 modalEl.addEventListener('click', (event) => {
   if (event.target === modalEl) closeModal();
 });

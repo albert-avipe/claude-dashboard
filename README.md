@@ -19,8 +19,15 @@ Three local pieces, no dependencies beyond Node:
    - `data/notes/<id>.md`: your own notes on the card, typed in the popup and saved as you
      type. Only the server writes it, and no hook or agent ever reads it. A card with notes
      shows a small note icon in its bottom-right corner.
-   - `data/board.json`: what you decide on the board, which column each card is in and the
-     titles you edited. Only the server writes it, when you drag a card or edit a title.
+   - `data/board.json`: what you decide or do on the board: which column each card is in, the
+     titles you edited, and when you last dismissed each card's highlight. Only the server
+     writes it.
+
+   A card glows (green for *Ready*, amber for *Waiting*) when Claude has handed the turn back
+   since you last dismissed it, with the ✓ that appears on the card on hover or the **Mark as
+   seen** button in its popup. Opening, dragging or renaming a card leaves it glowing; only
+   those two buttons clear it, until Claude's next turn.
+   Cards in *Processing* or *Background task* never glow.
 
    The agent writes a card's title once, when it creates the card. After that the title is
    yours: hover a card and click the pencil to edit it (Enter or clicking away saves, Escape
@@ -62,7 +69,8 @@ and the **Archived** section, grouped by the day of each card's last update for 
 
 The search box below the title fades out every card that does not match, so the matches stand
 out. It looks at titles, descriptions, repositories and branches, never at the Markdown body,
-ignores case and accents, and requires every word typed; Escape clears it.
+ignores case and accents, and requires every word typed; Escape clears it. Archived cards are
+searched too, but the match count next to the box covers the columns only.
 
 Pull requests are coloured by their state: red when CI fails, yellow while CI runs, purple once
 merged, green otherwise; hovering a pill shows the state in words. A card with pull requests

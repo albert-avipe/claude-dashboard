@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { ROOT, PORT } = require('../lib/paths');
-const { buildBoard, saveColumns, saveTitle, saveNotes, getCardDetail } = require('./board');
+const { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, getCardDetail } = require('./board');
 const { APP_ID } = require('../lib/server-probe');
 const { startPullRequestPoller } = require('./pr-poller');
 
@@ -96,6 +96,7 @@ async function handle(req, res) {
     '/api/board': (payload) => saveColumns(payload.columns),
     '/api/title': (payload) => saveTitle(payload.id, payload.title),
     '/api/notes': (payload) => saveNotes(payload.id, payload.notes),
+    '/api/seen': (payload) => markSeen(payload.id),
   };
   if (req.method === 'POST' && writes[pathname]) {
     if (!String(req.headers['content-type'] || '').includes('application/json')) {

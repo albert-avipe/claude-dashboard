@@ -14,7 +14,8 @@ const DEFAULT_TITLE = 'New conversation';
 const DEFAULT_DESCRIPTION =
   'The agent is still processing the first prompt. The card will update when it finishes.';
 
-// board.json holds everything the user decides: column placement and edited titles.
+// board.json holds everything the user decides or does: column placement, edited titles and
+// when they last dismissed each card's highlight ("seen").
 function readBoardFile() {
   const stored = readJson(BOARD_FILE) || {};
   const columns = {};
@@ -28,7 +29,21 @@ function readBoardFile() {
       if (validId(id) && typeof title === 'string' && title.trim()) titles[id] = title;
     }
   }
-  return { columns, titles };
+  const seen = {};
+  if (stored.seen && typeof stored.seen === 'object') {
+    for (const [id, at] of Object.entries(stored.seen)) {
+      if (validId(id) && typeof at === 'number') seen[id] = at;
+    }
+  }
+  return { columns, titles, seen };
+}
+
+// A card needs attention when Claude handed the turn back (Ready or Waiting) after the user
+// last dismissed its highlight.
+const ATTENTION_STATUSES = new Set(['ready', 'waiting']);
+
+function needsAttention(state, seenAt) {
+  return ATTENTION_STATUSES.has(state.status) && (state.statusAt || 0) > (seenAt || 0);
 }
 
 function writeBoardFile(board) {
@@ -117,14 +132,14 @@ function buildBoard() {
       continue;
     }
     known.add(id);
-    const card = toCard(id, state, readCard(id), stored.titles[id], prStatuses);
-    if (isArchived(state, archivedIds)) archived.push({ ...card, status: null });
+    const card = { ...toCard(id, state, readCard(id), stored.titles[id], prStatuses), attention: needsAttention(state, stored.seen[id]) };
+    if (isArchived(state, archivedIds)) archived.push({ ...card, status: null, attention: false });
     else live.push(card);
   }
   archived.sort((a, b) => b.updatedAt - a.updatedAt);
 
   // Archived ids keep their stored column so an unarchived session returns to where it was.
-  const normalized = { columns: {}, titles: {} };
+  const normalized = { columns: {}, titles: {}, seen: {} };
   const placed = new Set();
   for (const key of COLUMN_KEYS) {
     normalized.columns[key] = stored.columns[key].filter(
@@ -139,6 +154,9 @@ function buildBoard() {
   }
   for (const [id, title] of Object.entries(stored.titles)) {
     if (known.has(id)) normalized.titles[id] = title;
+  }
+  for (const [id, at] of Object.entries(stored.seen)) {
+    if (known.has(id)) normalized.seen[id] = at;
   }
   if (JSON.stringify(normalized) !== JSON.stringify(stored)) writeBoardFile(normalized);
 
@@ -170,7 +188,7 @@ function saveColumns(posted) {
       }
     }
   }
-  writeBoardFile({ columns, titles: stored.titles });
+  writeBoardFile({ columns, titles: stored.titles, seen: stored.seen });
 }
 
 // An empty title removes the user's title and shows the one the agent wrote.
@@ -207,4 +225,13 @@ function getCardDetail(id) {
   return { id, title, prs: card.prs, updatedAt: card.updatedAt, body: card.body, notes };
 }
 
-module.exports = { buildBoard, saveColumns, saveTitle, saveNotes, getCardDetail, COLUMN_KEYS };
+// Records that the user dismissed a card's highlight, which stays off until Claude hands the
+// turn back again.
+function markSeen(id) {
+  if (!validId(id) || !readState(id)) throw new Error('unknown card');
+  const stored = readBoardFile();
+  stored.seen[id] = Date.now();
+  writeBoardFile(stored);
+}
+
+module.exports = { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, getCardDetail, COLUMN_KEYS };

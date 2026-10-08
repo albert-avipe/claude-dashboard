@@ -67,6 +67,14 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
   user-select: none;
 }
 .card:hover { background: var(--card-hover); }
+/* Claude handed the turn back and the user has not looked at the card since. */
+.card.attention { --attention: var(--ready); box-shadow: 0 0 0 1px var(--attention), 0 0 14px -2px var(--attention); background: color-mix(in srgb, var(--attention) 9%, var(--card)); }
+.card.attention.status-waiting { --attention: var(--waiting); }
+.card.attention:hover { background: color-mix(in srgb, var(--attention) 14%, var(--card)); }
+.card-dismiss { position: absolute; top: 6px; right: 26px; font-weight: 700; }
+.card:not(.attention) .card-dismiss { display: none; }
+.card.attention .card-title { padding-right: 40px; }
+.card-dismiss:hover { color: var(--attention); }
 .card { position: relative; }
 .card.has-icons { padding-bottom: 18px; }
 .card-icons { position: absolute; right: 7px; bottom: 4px; display: flex; gap: 6px; line-height: 0; }
@@ -181,8 +189,11 @@ a.card-action { text-decoration: none; font-style: normal; }
 .modal-close { background: none; border: 0; color: var(--muted); font-size: 26px; line-height: 1; cursor: pointer; }
 .modal-close:hover { color: var(--text); }
 .modal-buttons { display: flex; align-items: flex-start; gap: 14px; flex-shrink: 0; }
+.modal-seen,
 .modal-open {
+  font: inherit;
   font-size: 12px;
+  cursor: pointer;
   color: var(--text);
   text-decoration: none;
   background: var(--card);
@@ -193,6 +204,8 @@ a.card-action { text-decoration: none; font-style: normal; }
   white-space: nowrap;
 }
 .modal-open:hover { border-color: var(--processing); }
+.modal-seen:hover { border-color: var(--ready); }
+.modal-seen[hidden],
 .modal-open[hidden] { display: none; }
 .modal-prs { margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
 .modal-prs a { font-size: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 2px 10px; }
