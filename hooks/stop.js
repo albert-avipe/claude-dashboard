@@ -29,6 +29,7 @@ run(() => {
   writeState(id, {
     status: hasBackgroundTasks(input) ? 'background' : 'ready',
     statusAt: now,
+    attentionAt: now,
     updatedAt: now,
     branch: info.branch || state.branch,
     repoUrl: info.repoUrl || state.repoUrl || '',

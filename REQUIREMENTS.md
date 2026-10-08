@@ -143,7 +143,7 @@ Decisions:
   dismissed it. Only a button on the highlighted card dismisses it; opening, dragging or
   renaming the card does not. The same button can highlight a card in *Ready* or *Waiting*
   again. Cards in *Processing* or *Background task* are never highlighted, and neither are
-  archived ones.
+  archived ones. Closing a session or the app never highlights a card.
 - Everything else is read-only: the description is not edited from the board.
 
 ### 5.4 Search

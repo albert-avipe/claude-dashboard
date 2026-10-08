@@ -6,5 +6,5 @@ run(() => {
   const input = readHookInput();
   if (!input) return;
   ensureState(input);
-  setStatus(input.session_id, 'waiting');
+  setStatus(input.session_id, 'waiting', { handsTurnBack: true });
 });

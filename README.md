@@ -75,7 +75,8 @@ A card glows (green for *Ready*, amber for *Waiting*) when Claude has handed the
 since you last dismissed it with the ✓ that appears on the card on hover. Opening, dragging or
 renaming a card leaves it glowing; only the ✓ clears it, until Claude's next turn. On a card in
 *Ready* or *Waiting* that is not glowing, the same button offers **Mark as unseen** (✲) to make
-it glow again. Cards in *Processing* or *Background task* never glow.
+it glow again. Cards in *Processing* or *Background task* never glow, and closing a session
+or the app never makes a card glow: only a finished turn or Claude waiting for you does.
 
 The search box below the title fades out every card that does not match, so the matches stand
 out. It looks at titles, descriptions, repositories and branches, ignores case and accents, and

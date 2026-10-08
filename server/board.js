@@ -42,8 +42,10 @@ function readBoardFile() {
 // last dismissed its highlight.
 const ATTENTION_STATUSES = new Set(['ready', 'waiting']);
 
+// attentionAt is set only when Claude hands the turn back (it finishes a turn or waits for
+// the user), never when a session merely ends.
 function needsAttention(state, seenAt) {
-  return ATTENTION_STATUSES.has(state.status) && (state.statusAt || 0) > (seenAt || 0);
+  return ATTENTION_STATUSES.has(state.status) && (state.attentionAt || 0) > (seenAt || 0);
 }
 
 function writeBoardFile(board) {
