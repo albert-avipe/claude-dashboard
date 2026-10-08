@@ -71,10 +71,11 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
 .card.attention { --attention: var(--ready); box-shadow: 0 0 0 1px var(--attention), 0 0 14px -2px var(--attention); background: color-mix(in srgb, var(--attention) 9%, var(--card)); }
 .card.attention.status-waiting { --attention: var(--waiting); }
 .card.attention:hover { background: color-mix(in srgb, var(--attention) 14%, var(--card)); }
-.card-dismiss { position: absolute; top: 6px; right: 26px; font-weight: 700; }
-.card:not(.attention) .card-dismiss { display: none; }
-.card.attention .card-title { padding-right: 40px; }
-.card-dismiss:hover { color: var(--attention); }
+.card-seen-toggle { position: absolute; top: 6px; right: 26px; font-weight: 700; }
+.card-seen-toggle[hidden] { display: none; }
+.card.has-seen-toggle .card-title { padding-right: 40px; }
+.card-seen-toggle:hover { color: var(--ready); }
+.card.status-waiting .card-seen-toggle:hover { color: var(--waiting); }
 .card { position: relative; }
 .card.has-icons { padding-bottom: 18px; }
 .card-icons { position: absolute; right: 7px; bottom: 4px; display: flex; gap: 6px; line-height: 0; }

@@ -26,7 +26,8 @@ Three local pieces, no dependencies beyond Node:
    A card glows (green for *Ready*, amber for *Waiting*) when Claude has handed the turn back
    since you last dismissed it, with the ✓ that appears on the card on hover or the **Mark as
    seen** button in its popup. Opening, dragging or renaming a card leaves it glowing; only
-   those two buttons clear it, until Claude's next turn.
+   those two buttons clear it, until Claude's next turn. On a card in *Ready* or *Waiting*
+   that is not glowing, the same buttons offer **Mark as unseen** (✲) to make it glow again.
    Cards in *Processing* or *Background task* never glow.
 
    The agent writes a card's title once, when it creates the card. After that the title is

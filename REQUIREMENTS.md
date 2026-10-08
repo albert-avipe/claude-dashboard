@@ -158,7 +158,8 @@ Three levels of detail, from most to least visible:
 - Column, position, edited titles and notes persist across page reloads.
 - A card in *Ready* or *Waiting* is highlighted when its status changed after the user last
   dismissed it. Only a button on the highlighted card, or one in its popup, dismisses it;
-  opening, dragging or renaming the card does not. Cards in *Processing* or *Background task* are never
+  opening, dragging or renaming the card does not. The same buttons can highlight a card in
+  *Ready* or *Waiting* again. Cards in *Processing* or *Background task* are never
   highlighted, and neither are archived ones.
 - Everything else is read-only: description and Markdown are not edited from the board.
 

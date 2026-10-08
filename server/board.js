@@ -234,4 +234,12 @@ function markSeen(id) {
   writeBoardFile(stored);
 }
 
-module.exports = { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, getCardDetail, COLUMN_KEYS };
+// Forgets the dismissal, so a card in Ready or Waiting is highlighted again.
+function markUnseen(id) {
+  if (!validId(id) || !readState(id)) throw new Error('unknown card');
+  const stored = readBoardFile();
+  delete stored.seen[id];
+  writeBoardFile(stored);
+}
+
+module.exports = { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, markUnseen, getCardDetail, COLUMN_KEYS };

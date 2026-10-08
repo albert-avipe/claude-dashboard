@@ -155,7 +155,7 @@ function createCard(isArchived) {
       'Has notes',
     ),
   );
-  el.append(title, repo, branch, icons, openInClaudeLink(), dismissButton(el));
+  el.append(title, repo, branch, icons, openInClaudeLink(), seenToggleButton(el));
   el.draggable = !isArchived;
 
   el.addEventListener('mouseenter', (event) => showTip(el, event));
@@ -195,6 +195,8 @@ function updateCard(el, card, isArchived) {
     title.firstChild.textContent = card.title;
     setAppLink(el.querySelector('.card-open'), card.appLink);
   }
+  el._archived = isArchived;
+  updateSeenButtons(el);
   repo.textContent = card.repo;
   repo.hidden = !card.repo;
   branch.textContent = card.branch;
@@ -477,30 +479,64 @@ function pullRequestLabel(url) {
   return match ? `${match[1]} #${match[2]}` : url.replace(/^https?:\/\//, '');
 }
 
-// Clears a card's highlight straight away and tells the server, which keeps it cleared until
-// Claude hands the turn back again. Only the ✓ buttons, on the card and in its popup, call this.
-function markSeen(el) {
-  if (!el._data.attention) return;
-  el._data.attention = false;
-  el.classList.remove('attention');
-  fetch('/api/seen', {
+// Only cards Claude handed the turn back on can be highlighted, so only they get the button.
+function canHighlight(el) {
+  return !el._archived && ['ready', 'waiting'].includes(el._data.status);
+}
+
+// What the seen/unseen buttons offer for a card: 'seen', 'unseen' or null (no button).
+function seenAction(el) {
+  if (!el._data || !canHighlight(el)) return null;
+  return el._data.attention ? 'seen' : 'unseen';
+}
+
+const SEEN_ACTIONS = {
+  seen: { icon: '✓', label: 'Mark as seen' },
+  unseen: { icon: '✲', label: 'Mark as unseen' },
+};
+
+// Sets or clears a card's highlight straight away and tells the server. A cleared highlight
+// stays off until Claude hands the turn back again. Only the seen/unseen buttons, on the card
+// and in its popup, call this.
+function setSeen(el, seen) {
+  if (el._data.attention === !seen) return;
+  el._data.attention = !seen;
+  el.classList.toggle('attention', !seen);
+  updateSeenButtons(el);
+  fetch(seen ? '/api/seen' : '/api/unseen', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ id: el.dataset.id }),
   }).catch(() => {});
 }
 
-function dismissButton(el) {
+function seenToggleButton(el) {
   const button = document.createElement('button');
-  button.className = 'card-action card-dismiss';
+  button.className = 'card-action card-seen-toggle';
   button.type = 'button';
-  button.title = 'Mark as seen';
-  button.textContent = '✓';
   button.addEventListener('click', (event) => {
     event.stopPropagation();
-    markSeen(el);
+    const action = seenAction(el);
+    if (action) setSeen(el, action === 'seen');
   });
   return button;
+}
+
+// Refreshes the card's button and, if this card's popup is open, the popup's button.
+function updateSeenButtons(el) {
+  const action = seenAction(el);
+  const button = el.querySelector('.card-seen-toggle');
+  button.hidden = !action;
+  el.classList.toggle('has-seen-toggle', Boolean(action));
+  if (action) {
+    button.textContent = SEEN_ACTIONS[action].icon;
+    button.title = SEEN_ACTIONS[action].label;
+  }
+  if (openCardId === el.dataset.id) {
+    const popupButton = document.getElementById('modal-seen');
+    popupButton.hidden = !action;
+    if (action) popupButton.textContent = `${SEEN_ACTIONS[action].label} ${SEEN_ACTIONS[action].icon}`;
+  }
 }
 
 async function openModal(card, keepScroll = false) {
@@ -524,7 +560,7 @@ async function openModal(card, keepScroll = false) {
     .getElementById('modal-meta')
     .replaceChildren(...meta.flatMap((part, i) => (i ? [' · ', part] : [part])));
   setAppLink(document.getElementById('modal-open'), card.appLink);
-  document.getElementById('modal-seen').hidden = !card.attention;
+  updateSeenButtons(cardEls.get(card.id));
   document
     .getElementById('modal-prs')
     .replaceChildren(
@@ -631,10 +667,10 @@ function showSyncState() {
 }
 
 document.getElementById('modal-close').addEventListener('click', closeModal);
-document.getElementById('modal-seen').addEventListener('click', (event) => {
+document.getElementById('modal-seen').addEventListener('click', () => {
   const el = cardEls.get(openCardId);
-  if (el) markSeen(el);
-  event.currentTarget.hidden = true;
+  const action = el && seenAction(el);
+  if (action) setSeen(el, action === 'seen');
 });
 modalEl.addEventListener('click', (event) => {
   if (event.target === modalEl) closeModal();
