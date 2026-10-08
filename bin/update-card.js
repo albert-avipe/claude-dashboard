@@ -1,12 +1,10 @@
 #!/usr/bin/env node
 'use strict';
-const fs = require('fs');
 const { validId } = require('../lib/state');
 const { readCard, writeCard } = require('../lib/card');
 
 const USAGE =
-  'Usage: node update-card.js <session_id> [--title <text>] [--description <text>] ' +
-  '[--pr <url>]... [--body-file <path>]';
+  'Usage: node update-card.js <session_id> [--title <text>] [--description <text>] [--pr <url>]...';
 
 function fail(message) {
   process.stderr.write(`update-card: ${message}\n${USAGE}\n`);
@@ -22,7 +20,8 @@ function parseArgs(argv) {
     if (flag === '--title') args.title = value;
     else if (flag === '--description') args.description = value;
     else if (flag === '--pr') args.prs.push(value);
-    else if (flag === '--body-file') args.bodyFile = value;
+    // Accepted and ignored: agents with older instructions may still pass a Markdown body.
+    else if (flag === '--body-file') continue;
     else fail(`unknown option ${flag}`);
   }
   return args;
@@ -38,19 +37,10 @@ if (existing && args.title !== undefined) {
   process.stderr.write('update-card: --title ignored, the card already has one and only the user edits it\n');
 }
 const description = (args.description ?? (existing && existing.description) ?? '').trim();
-let body = existing ? existing.body : '';
-if (args.bodyFile) {
-  try {
-    body = fs.readFileSync(args.bodyFile, 'utf8');
-  } catch (error) {
-    fail(`cannot read body file: ${error.message}`);
-  }
-}
 
 if (!title) fail('--title is required when the card is created');
-if (!description) fail('--description is required the first time');
-if (!body.trim()) fail('--body-file with a non-empty body is required the first time');
+if (!description) fail('--description is required when the card is created');
 
 const prs = [...new Set([...(existing ? existing.prs : []), ...args.prs])];
-writeCard(args.id, { title, description, prs, updatedAt: Date.now(), body });
+writeCard(args.id, { title, description, prs, updatedAt: Date.now() });
 console.log(`card updated: ${title}`);

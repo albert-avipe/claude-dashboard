@@ -24,9 +24,9 @@ in the code and the [README](README.md).
   needs to know which column a card is in.
 - **Every repository.** The instruction and the hooks are global: every Claude Code session on
   this machine feeds the board, whatever the repository.
-- **English everywhere except card text.** Code, documentation, UI and the card's section
-  headings are in English. Only the text the agent writes on a card (title, description,
-  Markdown body) follows the user's configured Claude language.
+- **English everywhere except card text.** Code, documentation and UI are in English. Only the
+  text the agent writes on a card (title and description) follows the user's configured Claude
+  language.
 
 ## 2. What a card is
 
@@ -40,35 +40,22 @@ Claude Code: conversations on claude.ai web or in the Chrome extension are out.
 | Short title | Claude when the card is created; afterwards only the user, on the board | Only when the user edits it | Plain text |
 | Short description | Claude | Rarely; a little longer than the title | Plain text |
 | Status | Mechanical (hooks); see §4 | Every turn | One value from a closed list |
-| Long explanation | Claude | Every response, always | Markdown |
 | Repository | Mechanical | Never | Repository name |
 | Worktree | Mechanical | Never | Worktree path or name |
 | Branch | Mechanical | When it changes | Branch name |
 | Pull request links | Claude | When it opens or finds one | List of URLs |
 | Last update | Mechanical | Every turn | Date and time |
 
-The text Claude writes on a card (title, description, Markdown) is in the **user's configured
-Claude language**.
-
-### 2.2 Structure of the long explanation
-
-The Markdown always starts with these sections, in this order. A section with nothing to say
-is **removed entirely**, never left empty:
-
-1. **Last session**: what happened in the last response.
-2. **Pending**: what is left to do.
-3. **External blockers**: what waits on someone or something outside the conversation.
-
-The section headings are always in English (`## Last session`, `## Pending`,
-`## External blockers`), even when the text under them is in another language. The rest of the document is free:
-each agent explains what the conversation is about in whatever format suits it.
+The text Claude writes on a card (title and description) is in the **user's configured Claude
+language**. There is no long explanation: the card says what the conversation is, and the
+conversation itself, one click away, says the rest.
 
 ## 3. Card lifecycle
 
 | Event | Effect on the board |
 | --- | --- |
 | First message in a new session | The card is created in **To do**, with status *Processing* and the default content of §3.1. It appears straight away, before Claude has written anything. |
-| Every Claude response | The Markdown (always), the status and the time are refreshed. Title and description only when needed. |
+| Every Claude response | The status and the time are refreshed. The description and the pull requests only when they change. |
 | Session archived in Claude Code | The card moves to the **Archived** section, below the columns. |
 | Session deleted in Claude Code | The card disappears from the board. |
 
@@ -82,10 +69,8 @@ Until Claude writes its first content, the card shows:
 - Title: **New conversation**
 - Short description: **The agent is still processing the first prompt. The card will update
   when it finishes.**
-- No long explanation.
 
-A card in this state **does not open**: clicking it shows no popup, since there is no Markdown
-yet. The tooltip still shows the default description. It can be dragged like any other.
+It behaves like any other card: it opens the conversation, can be dragged, and takes notes.
 
 ## 4. Statuses
 
@@ -131,15 +116,13 @@ Decisions:
 
 ### 5.2 Card
 
-Three levels of detail, from most to least visible:
-
 | Where | What is shown |
 | --- | --- |
-| On the card | Title, repository, branch. Border or background colour by status. Long names wrap onto several lines instead of being cut. |
+| On the card | Title, repository (a link to its web page, from its `origin` remote), branch. Border or background colour by status. Long names wrap onto several lines instead of being cut. |
 | On hover (tooltip) | Short description, worktree, time of the last update. |
-| On click (popup) | The long explanation rendered as Markdown, a link to the repository's web page (from its `origin` remote), and the pull request links. |
-| On the card (hover) and in the popup | A link that opens the session in the Claude desktop app. |
-| On the card, bottom-right corner | A small icon when the user has written notes on it, and one per pull request, in its state's colour, linking to it on GitHub. |
+| On click | The session opens in the Claude desktop app. There is no popup with details. |
+| On the card, top-right corner | A notes icon, always visible: grey without notes, amber with them. It opens a popup with only the notes. |
+| On the card, bottom-right corner | One icon per pull request, in its state's colour, linking to it on GitHub. |
 
 ### 5.3 User interaction
 
@@ -149,31 +132,31 @@ Three levels of detail, from most to least visible:
   - **Editing a card's title.** The agent writes the title once, when it creates the card, and
     never touches it again; from then on only the user changes it, from the board. Clearing
     the title restores the one the agent wrote.
-  - **Writing notes** in the popup: free text for the user only, saved automatically. The
-    agent never sees them.
+  - **Writing notes** in the notes popup: free text for the user only, saved automatically.
+    The agent never sees them.
 - **Archived** cards cannot be dragged; they sort themselves (by last update) and are grouped
   like the Claude app's sidebar: one group per day for the last week (Today, Yesterday, Oct 5…)
   and the rest under Older. Their title can
   still be edited.
 - Column, position, edited titles and notes persist across page reloads.
 - A card in *Ready* or *Waiting* is highlighted when its status changed after the user last
-  dismissed it. Only a button on the highlighted card, or one in its popup, dismisses it;
-  opening, dragging or renaming the card does not. The same buttons can highlight a card in
-  *Ready* or *Waiting* again. Cards in *Processing* or *Background task* are never
-  highlighted, and neither are archived ones.
-- Everything else is read-only: description and Markdown are not edited from the board.
+  dismissed it. Only a button on the highlighted card dismisses it; opening, dragging or
+  renaming the card does not. The same button can highlight a card in *Ready* or *Waiting*
+  again. Cards in *Processing* or *Background task* are never highlighted, and neither are
+  archived ones.
+- Everything else is read-only: the description is not edited from the board.
 
 ### 5.4 Search
 
 Below the page title and a horizontal separator, a search box with a magnifier icon. It matches
-the text typed against each card's title, short description, repository and branch, never
-against the Markdown body. Cards that do not match fade out so the ones that do stand out;
+the text typed against each card's title, short description, repository and branch. Cards
+that do not match fade out so the ones that do stand out;
 nothing moves or disappears. The search is not saved.
 
 ### 5.5 Pull request status
 
-Pull request links are coloured by state: red when CI fails, yellow while CI runs, purple when
-merged, green otherwise, with the state in words on hover; no legend. Claude only reports which
+Pull request icons are coloured by state: red when CI fails, yellow while CI runs, purple when
+merged, green otherwise; no legend. Claude only reports which
 pull requests a conversation has; the dashboard itself polls the state of open pull requests,
 so it stays current even when the conversation is idle.
 
@@ -183,20 +166,20 @@ All four columns are as tall as the tallest one.
 
 The page **refreshes on its own** while it is open: a new card or a status change shows up
 within a few seconds without pressing F5. A refresh never loses the scroll position nor closes
-an open popup.
+the notes popup.
 
 ## 6. Automation
 
 ### 6.1 Global instruction
 
-In `~/.claude/CLAUDE.md`, an instruction so that every agent, **as the last step after
-answering a message**:
+In `~/.claude/CLAUDE.md`, an instruction so that every agent:
 
-1. Creates the conversation's card if it does not exist, with its title. The agent never
-   changes the title afterwards.
-2. Updates the short description **only when needed** (it should rarely change).
-3. Updates the long explanation **always**.
-4. Adds links to new pull requests, if any.
+1. Creates the conversation's card in its first response, with a title and a description. The
+   agent never changes the title afterwards.
+2. Updates the short description **only when it no longer fits** (it should rarely change).
+3. Adds links to new pull requests, if any.
+
+Nothing has to be written on every response, so a normal turn costs the agent nothing.
 
 A project script does the file writing, so the agent only calls it with the content and never
 needs to know the format.
@@ -209,12 +192,11 @@ Claude Code hooks do the mechanical part and watch the part that depends on the 
 | --- | --- |
 | The user sends a prompt | Creates the card if it does not exist (with the content of §3.1); sets *Processing*. |
 | Claude asks for input (question or permission) | Sets *Waiting*. |
-| Claude ends its response | Applies the logic of §4: *Background task* or *Ready*. **Checks whether the agent updated the conversation file during this turn; if not, blocks the stop and asks it to**, before it really stops. |
+| Claude ends its response | Applies the logic of §4: *Background task* or *Ready*. **If the card does not exist yet, blocks the stop once and asks the agent to create it**, before it really stops. |
 | The session ends | Sets *Ready*. |
 
-Chosen reliability level: the hook forces the update **only when the agent skipped it**. In the
-normal case the agent does it on its own as the last step and the hook adds no extra turn.
-When it has to force it, it costs one short turn.
+The hook only forces the card's creation, and only when the agent skipped it. Later changes
+(description, pull requests) are the agent's call.
 
 ### 6.3 Time budget
 

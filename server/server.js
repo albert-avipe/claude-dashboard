@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { ROOT, PORT } = require('../lib/paths');
-const { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, markUnseen, getCardDetail } = require('./board');
+const { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, markUnseen, getNotes } = require('./board');
 const { APP_ID } = require('../lib/server-probe');
 const { startPullRequestPoller } = require('./pr-poller');
 
@@ -76,10 +76,10 @@ async function handle(req, res) {
   if (req.method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { app: APP_ID });
   if (req.method === 'GET' && pathname === '/api/board') return sendJson(res, 200, buildBoard());
 
-  const cardMatch = /^\/api\/card\/([A-Za-z0-9_-]+)$/.exec(pathname);
-  if (req.method === 'GET' && cardMatch) {
-    const detail = getCardDetail(cardMatch[1]);
-    return detail ? sendJson(res, 200, detail) : sendJson(res, 404, { error: 'no card' });
+  const notesMatch = /^\/api\/notes\/([A-Za-z0-9_-]+)$/.exec(pathname);
+  if (req.method === 'GET' && notesMatch) {
+    const notes = getNotes(notesMatch[1]);
+    return notes ? sendJson(res, 200, notes) : sendJson(res, 404, { error: 'no card' });
   }
 
   if (req.method === 'POST' && pathname === '/api/shutdown') {

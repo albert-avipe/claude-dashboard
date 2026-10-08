@@ -12,71 +12,75 @@ This README explains how it works, how to open it and what to configure in `~/.c
 Three local pieces, no dependencies beyond Node:
 
 1. **One file per conversation** under `data/`, keyed by the Claude Code `session_id`:
-   - `data/state/<id>.json`: status, repository, branch, worktree, the repository's web URL (from the `origin` remote, shown as a link in the popup) and timestamps. Only hooks
-     write it.
-   - `data/cards/<id>.md`: title, description, pull requests and the long Markdown explanation.
-     Only the agent writes it, through `bin/update-card.js`.
-   - `data/notes/<id>.md`: your own notes on the card, typed in the popup and saved as you
-     type. Only the server writes it, and no hook or agent ever reads it. A card with notes
-     shows a small note icon in its bottom-right corner.
+   - `data/state/<id>.json`: status, repository, branch, worktree, the repository's web URL
+     (from the `origin` remote) and timestamps. Only hooks write it.
+   - `data/cards/<id>.md`: title, description and pull requests. Only the agent writes it,
+     through `bin/update-card.js`.
+   - `data/notes/<id>.md`: your own notes on the card. Only the server writes it, and no hook
+     or agent ever reads it.
    - `data/board.json`: what you decide or do on the board: which column each card is in, the
      titles you edited, and when you last dismissed each card's highlight. Only the server
      writes it.
-
-   A card glows (green for *Ready*, amber for *Waiting*) when Claude has handed the turn back
-   since you last dismissed it, with the ✓ that appears on the card on hover or the **Mark as
-   seen** button in its popup. Opening, dragging or renaming a card leaves it glowing; only
-   those two buttons clear it, until Claude's next turn. On a card in *Ready* or *Waiting*
-   that is not glowing, the same buttons offer **Mark as unseen** (✲) to make it glow again.
-   Cards in *Processing* or *Background task* never glow.
-
-   The agent writes a card's title once, when it creates the card. After that the title is
-   yours: hover a card and click the pencil to edit it (Enter or clicking away saves, Escape
-   cancels, an empty title restores the agent's one). `update-card.js` ignores `--title` on a
-   card that already exists.
 2. **Claude Code hooks** that keep the mechanical part up to date without spending tokens:
 
    | Event | Script | What it does |
    | --- | --- | --- |
    | `SessionStart` | `hooks/session-start.js` | Starts the server if it is not running |
-   | `UserPromptSubmit` | `hooks/user-prompt-submit.js` | Creates the card, sets *Processing*, tells the agent its `session_id` |
+   | `UserPromptSubmit` | `hooks/user-prompt-submit.js` | Creates the card, sets *Processing*, tells the agent its `session_id` and what the card needs |
    | `PreToolUse` (`AskUserQuestion`), `PermissionRequest`, `Notification` (`permission_prompt`) | `hooks/waiting.js` | Sets *Waiting* |
    | `PostToolUse`, `PostToolUseFailure` | `hooks/resume.js` | Back to *Processing* if it was *Waiting* |
-   | `Stop` | `hooks/stop.js` | Sets *Ready* or *Background task*; if the agent did not update the card this turn, blocks the stop once and asks it to |
+   | `Stop` | `hooks/stop.js` | Sets *Ready* or *Background task*; if the card does not exist yet, blocks the stop once and asks the agent to create it |
    | `SessionEnd` | `hooks/session-end.js` | Sets *Ready* |
 
-   Subagents never touch the board. In plan mode the card update is not requested.
-3. **A global instruction** in `~/.claude/CLAUDE.md` telling every agent to update its card
-   with `bin/update-card.js` as the last step of every response. Card text (title,
-   description, Markdown) is written in the user's configured Claude language; the Markdown
-   section headings are always English. The prompt and `Stop` hooks repeat these rules in
-   every message, reading the language from `~/.claude/settings.json`, so a session that
-   started before the instruction existed still writes the card correctly.
+   Subagents never touch the board. In plan mode the card is not requested.
+3. **A global instruction** in `~/.claude/CLAUDE.md`: in its first response, every agent
+   creates its card with a title and a description; afterwards it runs `bin/update-card.js`
+   only when the description no longer fits or a new pull request appears. Title and
+   description are written in the user's configured Claude language. The prompt and `Stop`
+   hooks repeat these rules in every message, reading the language from
+   `~/.claude/settings.json`, so a session that started before the instruction existed still
+   writes the card correctly.
 
 The **server** (`server/server.js`, plain Node, bound to `127.0.0.1` only) serves the page,
-reads `data/` and stores the column order. It also reconciles sessions with the Claude desktop
-app: an archived session moves to **Archived** and a deleted one disappears. It reads that from
-`%APPDATA%\Claude\claude-code-sessions\`, an undocumented format that a new app version may
-change.
+reads `data/` and stores what you do on the board. It also reconciles sessions with the Claude
+desktop app: an archived session moves to **Archived** and a deleted one disappears. It reads
+that from `%APPDATA%\Claude\claude-code-sessions\`, an undocumented format that a new app
+version may change.
 
-Each card links to its session in the desktop app: the arrow that appears on hover, or
-**Open in Claude** in the popup. The link is `claude://claude.ai/epitaxy/<app session id>`, a
-protocol the desktop app registers; the browser asks once whether to open the app. The app
-session id is the `hostSessionId` the prompt hook stores, so a card without it has no link.
+## The board
 
 The page has four columns (**To do**, **On hold**, **Working on**, **Testing**), a status legend
 and the **Archived** section, grouped by the day of each card's last update for the last week
 (Today, Yesterday, Oct 5…) and under Older beyond that. It refreshes itself every 2 seconds.
 
-The search box below the title fades out every card that does not match, so the matches stand
-out. It looks at titles, descriptions, repositories and branches, never at the Markdown body,
-ignores case and accents, and requires every word typed; Escape clears it. Archived cards are
-searched too, but the match count next to the box covers the columns only.
+Each card shows its title, repository (a link to its web page) and branch. Hovering it shows
+the description, the worktree and the time of the last update. On a card:
 
-Pull requests are coloured by their state: red when CI fails, yellow while CI runs, purple once
-merged, green otherwise; hovering a pill shows the state in words. A card shows one PR icon
-per pull request next to the notes one, each in its own colour; hovering it shows the
-repository and number, and clicking it opens the pull request on GitHub.
+- **Clicking it** opens the session in the Claude desktop app, through
+  `claude://claude.ai/epitaxy/<app session id>`, a protocol the app registers; the browser
+  asks once whether to open the app. The app session id is the `hostSessionId` the prompt hook
+  stores, so a card without it does not open.
+- **Dragging it** moves it to another column or position.
+- **The pencil** next to the title edits it. The agent writes a card's title once, when it
+  creates the card; after that it is yours. Enter or clicking away saves, Escape cancels, an
+  empty title restores the agent's one. `update-card.js` ignores `--title` on a card that
+  already exists.
+- **The notes icon**, top right and always visible, opens a popup to write your own notes,
+  saved as you type. It is grey while there are none and amber once there are.
+- **The PR icons**, bottom right, one per pull request in its state's colour: red when CI
+  fails, yellow while CI runs, purple once merged, green otherwise. Hovering one shows the
+  repository and number; clicking it opens the pull request on GitHub.
+
+A card glows (green for *Ready*, amber for *Waiting*) when Claude has handed the turn back
+since you last dismissed it with the ✓ that appears on the card on hover. Opening, dragging or
+renaming a card leaves it glowing; only the ✓ clears it, until Claude's next turn. On a card in
+*Ready* or *Waiting* that is not glowing, the same button offers **Mark as unseen** (✲) to make
+it glow again. Cards in *Processing* or *Background task* never glow.
+
+The search box below the title fades out every card that does not match, so the matches stand
+out. It looks at titles, descriptions, repositories and branches, ignores case and accents, and
+requires every word typed; Escape clears it. Archived cards are searched too, but the match
+count next to the box covers the columns only.
 
 Agents only list a conversation's pull requests (`--pr`). Their state is polled by the server
 itself (`server/pr-poller.js`), which writes it to `data/pr-status.json`. Every 15 seconds it
@@ -170,7 +174,7 @@ bin/        update-card.js (the agent's tool), ensure-server.js, stop-server.js,
 hooks/      one script per Claude Code event
 lib/        shared code: paths, state, cards, git, desktop app store, server probe, PR status
 server/     server.js (HTTP), board.js (reconciliation and columns), pr-poller.js (PR state)
-public/     the page: index.html, app.js, styles.css, markdown.js
+public/     the page: index.html, app.js, styles.css, favicon.svg
 setup/      settings.hooks.json, CLAUDE.md.section.md, apply.js, config.example.json
 data/       conversation data (not in git)
 ```

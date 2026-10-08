@@ -69,30 +69,20 @@ function hasNotes(id) {
   }
 }
 
-// The colour category of each PR on the card: 'merged', 'failing', 'running' or 'ok', plus a
-// human label for the tooltip. PRs not checked yet are left out.
+// The colour category of each PR on the card: 'merged', 'failing', 'running', 'ok' or
+// 'unknown'. PRs not checked yet are left out.
 function pullRequestStatus(prs, stored) {
   const result = {};
   for (const url of prs) {
     const status = stored && stored[url];
     if (!status) continue;
-    const ciLabel =
-      status.source === 'not-polled'
-        ? 'not polled: no gh account set for this owner in data/config.json'
-        : { failing: 'CI failing', running: 'CI running', passing: 'CI passing', none: 'no CI checks' }[status.ci] || 'CI unknown';
-    if (status.state === 'UNKNOWN') {
-      result[url] = {
-        kind: 'unknown',
-        label:
-          status.source === 'not-polled'
-            ? 'Status unknown: no gh account set for this owner in data/config.json'
-            : 'Status unavailable: the configured gh account cannot read this pull request',
-      };
-    } else if (status.state === 'MERGED') result[url] = { kind: 'merged', label: 'Merged' };
-    else if (status.state === 'CLOSED') result[url] = { kind: 'ok', label: 'Closed' };
-    else if (status.ci === 'failing') result[url] = { kind: 'failing', label: `Open · ${ciLabel}` };
-    else if (status.ci === 'running') result[url] = { kind: 'running', label: `Open · ${ciLabel}` };
-    else result[url] = { kind: 'ok', label: `Open · ${ciLabel}` };
+    let kind = 'ok';
+    if (status.state === 'UNKNOWN') kind = 'unknown';
+    else if (status.state === 'MERGED') kind = 'merged';
+    else if (status.state === 'CLOSED') kind = 'ok';
+    else if (status.ci === 'failing') kind = 'failing';
+    else if (status.ci === 'running') kind = 'running';
+    result[url] = { kind };
   }
   return result;
 }
@@ -216,13 +206,9 @@ function saveNotes(id, notes) {
   }
 }
 
-function getCardDetail(id) {
-  if (!validId(id)) return null;
-  const card = readCard(id);
-  if (!card) return null;
-  const title = readBoardFile().titles[id] || card.title;
-  const notes = readText(notesFile(id)) || '';
-  return { id, title, prs: card.prs, updatedAt: card.updatedAt, body: card.body, notes };
+function getNotes(id) {
+  if (!validId(id) || !readState(id)) return null;
+  return { notes: readText(notesFile(id)) || '' };
 }
 
 // Records that the user dismissed a card's highlight, which stays off until Claude hands the
@@ -242,4 +228,4 @@ function markUnseen(id) {
   writeBoardFile(stored);
 }
 
-module.exports = { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, markUnseen, getCardDetail, COLUMN_KEYS };
+module.exports = { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, markUnseen, getNotes, COLUMN_KEYS };

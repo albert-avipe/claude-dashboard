@@ -37,36 +37,17 @@
       <div id="archived" class="archived-groups"></div>
     </section>
     <div id="tip" class="tip" hidden></div>
-    <div id="modal" class="modal" hidden>
-      <div class="modal-panel" role="dialog" aria-modal="true">
-        <header class="modal-header">
-          <div>
-            <h2 id="modal-title"></h2>
-            <div id="modal-meta" class="modal-meta"></div>
-          </div>
-          <div class="modal-buttons">
-            <button id="modal-seen" class="modal-seen" type="button" hidden>Mark as seen &#10003;</button>
-            <a id="modal-open" class="modal-open" hidden>Open in Claude &#8599;</a>
-            <button id="modal-close" class="modal-close" aria-label="Close">&times;</button>
-          </div>
-        </header>
-        <div id="modal-prs" class="modal-prs"></div>
-        <section class="notes">
-          <div class="notes-header">
-            <label for="notes-input">Notes</label>
-            <span id="notes-status" class="notes-status"></span>
-          </div>
-          <textarea
-            id="notes-input"
-            class="notes-input"
-            rows="3"
-            placeholder="Your own notes. Saved automatically; the agent never reads them."
-          ></textarea>
-        </section>
-        <article id="modal-body" class="markdown"></article>
+    <div id="notes-modal" class="modal" hidden>
+      <div class="modal-panel notes-panel" role="dialog" aria-modal="true" aria-label="Notes">
+        <textarea
+          id="notes-input"
+          class="notes-input"
+          rows="8"
+          placeholder="Your own notes. Saved automatically; the agent never reads them."
+        ></textarea>
+        <span id="notes-status" class="notes-status"></span>
       </div>
     </div>
-    <script src="markdown.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

@@ -73,15 +73,12 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
 .card.attention:hover { background: color-mix(in srgb, var(--attention) 14%, var(--card)); }
 .card-seen-toggle { position: absolute; top: 6px; right: 26px; font-weight: 700; }
 .card-seen-toggle[hidden] { display: none; }
-.card.has-seen-toggle .card-title { padding-right: 40px; }
+.card.has-seen-toggle .card-title { padding-right: 44px; }
 .card-seen-toggle:hover { color: var(--ready); }
 .card.status-waiting .card-seen-toggle:hover { color: var(--waiting); }
 .card { position: relative; }
 .card.has-icons { padding-bottom: 18px; }
-.card-icons { position: absolute; right: 7px; bottom: 4px; display: flex; gap: 6px; line-height: 0; }
-.card-icons > [hidden] { display: none; }
-.card-notes { color: var(--waiting); opacity: 0.85; }
-.card-prs { display: flex; gap: 4px; }
+.card-prs { position: absolute; right: 7px; bottom: 4px; display: flex; gap: 4px; line-height: 0; }
 .card-pr { color: var(--muted); cursor: pointer; }
 .card-pr:hover { filter: brightness(1.4); }
 .card-pr.pr-ok { color: var(--ready); }
@@ -89,7 +86,7 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
 .card-pr.pr-running { color: var(--waiting); }
 .card-pr.pr-failing { color: var(--danger); }
 .card.dragging { opacity: 0.4; }
-.card.pending { cursor: default; font-style: italic; }
+.card.pending { font-style: italic; }
 .card.status-processing { border-left-color: var(--processing); }
 .card.status-ready { border-left-color: var(--ready); }
 .card.status-background { border-left-color: var(--background); }
@@ -127,7 +124,7 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
 .card-meta[hidden] { display: none; }
 .card-repo::before { content: 'repo '; opacity: 0.6; }
 .card-branch::before { content: 'branch '; opacity: 0.6; }
-.card-title { overflow-wrap: anywhere; padding-right: 18px; }
+.card-title { overflow-wrap: anywhere; padding-right: 22px; }
 .card-action {
   background: none;
   border: 0;
@@ -140,7 +137,10 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
 }
 /* Zero width so the pencil never wraps onto a line of its own; it overflows into the title's right padding. */
 .card-edit { display: inline-block; width: 0; padding: 0; margin-left: 5px; overflow: visible; font-weight: 400; vertical-align: 0; }
-.card-open { position: absolute; top: 7px; right: 6px; }
+.card-notes-button { position: absolute; top: 6px; right: 5px; line-height: 0; opacity: 1; }
+.card-notes-button.has-notes { color: var(--waiting); }
+.card-notes-button:hover { color: var(--text); }
+.card-notes-button.has-notes:hover { color: var(--waiting); filter: brightness(1.3); }
 .card-action[hidden] { display: none; }
 .card:hover .card-action, .card-action:focus-visible { opacity: 1; }
 .card-action:hover { color: var(--text); }
@@ -164,9 +164,10 @@ a.card-action { text-decoration: none; font-style: normal; }
 .archived-group + .archived-group { margin-top: 14px; }
 .archived-group h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 6px; }
 .archived-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
-.archived-grid .card { cursor: pointer; border-left-color: var(--none); }
-.archived-grid .card.pending { cursor: default; }
-.column .card:not(.pending) { cursor: grab; }
+.archived-grid .card { cursor: default; border-left-color: var(--none); }
+.card.openable { cursor: pointer; }
+.card-repo a { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
+.card-repo a:hover { color: #58a6ff; }
 
 .tip {
   position: fixed;
@@ -185,57 +186,12 @@ a.card-action { text-decoration: none; font-style: normal; }
 
 .modal { position: fixed; inset: 0; z-index: 30; background: rgba(1, 4, 9, 0.7); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .modal[hidden], .tip[hidden] { display: none; }
-.modal-panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; width: min(900px, 100%); max-height: 100%; overflow: auto; padding: 20px 24px; }
-.modal-header { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
-.modal-header h2 { font-size: 20px; text-transform: none; letter-spacing: 0; color: var(--text); margin: 0; }
-.modal-meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
-.modal-close { background: none; border: 0; color: var(--muted); font-size: 26px; line-height: 1; cursor: pointer; }
-.modal-close:hover { color: var(--text); }
-.modal-buttons { display: flex; align-items: flex-start; gap: 14px; flex-shrink: 0; }
-.modal-seen,
-.modal-open {
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-  color: var(--text);
-  text-decoration: none;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 5px 10px;
-  margin-top: 2px;
-  white-space: nowrap;
-}
-.modal-open:hover { border-color: var(--processing); }
-.modal-seen:hover { border-color: var(--ready); }
-.modal-seen[hidden],
-.modal-open[hidden] { display: none; }
-.modal-prs { margin-bottom: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
-.modal-prs a { font-size: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 2px 10px; }
-.modal-prs a.pr-pill::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  margin-right: 6px;
-  vertical-align: 1px;
-  background: var(--pr-color, var(--none));
-}
-.modal-prs a.pr-ok { --pr-color: var(--ready); border-color: var(--ready); }
-.modal-prs a.pr-merged { --pr-color: var(--background); border-color: var(--background); }
-.modal-prs a.pr-running { --pr-color: var(--waiting); border-color: var(--waiting); }
-.modal-prs a.pr-failing { --pr-color: var(--danger); border-color: var(--danger); }
-
-.notes { margin: 4px 0 14px; }
-.notes-header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
-.notes-header label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-.notes-status { font-size: 12px; color: var(--muted); }
+.notes-panel { position: relative; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; width: min(640px, 100%); padding: 14px; }
 .notes-input {
   display: block;
   width: 100%;
-  min-height: 64px;
-  max-height: 40vh;
+  min-height: 160px;
+  max-height: 70vh;
   resize: vertical;
   font: inherit;
   color: var(--text);
@@ -246,20 +202,4 @@ a.card-action { text-decoration: none; font-style: normal; }
   padding: 8px 10px;
 }
 .notes-input:focus { outline: none; border-color: var(--processing); border-left-color: var(--waiting); }
-
-.modal-meta a { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
-.modal-meta a:hover { color: #58a6ff; }
-
-.markdown a, .modal-prs a { color: #58a6ff; text-decoration: none; }
-.markdown a:hover, .modal-prs a:hover { text-decoration: underline; }
-.markdown h1, .markdown h2, .markdown h3, .markdown h4 { color: var(--text); text-transform: none; letter-spacing: 0; margin: 18px 0 8px; }
-.markdown h1 { font-size: 20px; } .markdown h2 { font-size: 17px; } .markdown h3 { font-size: 15px; }
-.markdown p { margin: 8px 0; }
-.markdown code { background: var(--card); border-radius: 4px; padding: 1px 5px; font-size: 12.5px; }
-.markdown pre { background: #010409; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; overflow: auto; }
-.markdown pre code { background: none; padding: 0; }
-.markdown blockquote { margin: 8px 0; padding: 2px 12px; border-left: 3px solid var(--border); color: var(--muted); }
-.markdown table { border-collapse: collapse; margin: 10px 0; }
-.markdown th, .markdown td { border: 1px solid var(--border); padding: 5px 10px; text-align: left; }
-.markdown th { background: var(--card); }
-.markdown hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
+.notes-status { position: absolute; right: 22px; bottom: 20px; font-size: 12px; color: var(--muted); pointer-events: none; }

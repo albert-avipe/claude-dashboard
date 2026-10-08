@@ -1,8 +1,6 @@
 'use strict';
 const path = require('path');
-const os = require('os');
-const { posix } = require('../lib/paths');
-const { cardCommand, cardRules } = require('../lib/card-command');
+const { cardInstruction } = require('../lib/card-command');
 const { readHookInput, run } = require('../lib/hook-input');
 const { ensureState, readState, writeState } = require('../lib/state');
 const { findHostSession } = require('../lib/desktop-sessions');
@@ -20,7 +18,6 @@ run(() => {
     status: 'processing',
     statusAt: now,
     updatedAt: now,
-    turnStartedAt: now,
     transcriptPath: input.transcript_path || state.transcriptPath || '',
   };
   if (!state.hostSessionId) {
@@ -41,10 +38,5 @@ run(() => {
   writeState(id, patch);
 
   if (input.permission_mode === 'plan') return;
-  const file = posix(path.join(input.scratchpad_dir || os.tmpdir(), `dashboard-card-${id}.md`));
-  process.stdout.write(
-    `[claude-dashboard] session_id=${id}. As the last step of your response, update this ` +
-      `conversation's dashboard card. ${cardRules()} Write the body to ${file} and run ` +
-      `${cardCommand(id, file)}.\n`,
-  );
+  process.stdout.write(`[claude-dashboard] session_id=${id}. ${cardInstruction(id)}\n`);
 });

@@ -1,22 +1,10 @@
 'use strict';
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
-const { posix } = require('../lib/paths');
-const { cardCommand, cardRules } = require('../lib/card-command');
+const { cardExists, cardInstruction } = require('../lib/card-command');
 const { readHookInput, run } = require('../lib/hook-input');
-const { ensureState, writeState, cardFile } = require('../lib/state');
+const { ensureState, writeState } = require('../lib/state');
 const { gitInfo } = require('../lib/git-info');
 
 const FINISHED = new Set(['completed', 'complete', 'done', 'failed', 'cancelled', 'canceled', 'killed', 'stopped', 'exited', 'error']);
-
-function cardTouchedThisTurn(id, turnStartedAt) {
-  try {
-    return fs.statSync(cardFile(id)).mtimeMs >= (turnStartedAt || 0);
-  } catch {
-    return false;
-  }
-}
 
 function hasBackgroundTasks(input) {
   const tasks = Array.isArray(input.background_tasks) ? input.background_tasks : [];
@@ -29,15 +17,9 @@ run(() => {
   const id = input.session_id;
   const state = ensureState(input);
 
-  const mustUpdateCard =
-    !cardTouchedThisTurn(id, state.turnStartedAt) &&
-    !input.stop_hook_active &&
-    input.permission_mode !== 'plan';
-  if (mustUpdateCard) {
-    const file = posix(path.join(input.scratchpad_dir || os.tmpdir(), `dashboard-card-${id}.md`));
-    const reason =
-      `Update the Claude Dashboard card for this session before finishing. ${cardRules()} ` +
-      `Write the body to ${file} and run: ${cardCommand(id, file)}. Then stop.`;
+  // The card only has to exist; once it does, the agent updates it when something changes.
+  if (!cardExists(id) && !input.stop_hook_active && input.permission_mode !== 'plan') {
+    const reason = `${cardInstruction(id)} Then stop.`;
     process.stdout.write(JSON.stringify({ decision: 'block', reason }));
     return;
   }

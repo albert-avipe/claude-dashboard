@@ -16,16 +16,13 @@ const POLL_MS = 2000;
 const boardEl = document.getElementById('board');
 const archivedEl = document.getElementById('archived');
 const tipEl = document.getElementById('tip');
-const modalEl = document.getElementById('modal');
+const notesModal = document.getElementById('notes-modal');
 const syncEl = document.getElementById('sync');
 
 const cardEls = new Map();
 const containers = new Map();
 let dragging = null;
 let saving = false;
-let latest = null;
-let openCardId = null;
-let openStamp = 0;
 
 function buildColumns() {
   for (const [key, label] of COLUMNS) {
@@ -72,15 +69,23 @@ function titleSpan(text) {
   return span;
 }
 
-function openInClaudeLink() {
-  const open = document.createElement('a');
-  open.className = 'card-action card-open';
-  open.title = 'Open this session in Claude';
-  open.textContent = '↗';
-  open.draggable = false;
-  open.hidden = true;
-  open.addEventListener('click', (event) => event.stopPropagation());
-  return open;
+const NOTES_ICON_SVG =
+  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">' +
+  '<path d="M3 1.5h7l3 3v10H3z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' +
+  '<path d="M5.5 7h5M5.5 9.5h5M5.5 12h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
+  '</svg>';
+
+// Always visible: grey without notes, amber with them. Opens the notes popup.
+function notesButton(el) {
+  const button = document.createElement('button');
+  button.className = 'card-action card-notes-button';
+  button.type = 'button';
+  button.innerHTML = NOTES_ICON_SVG;
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openNotes(el);
+  });
+  return button;
 }
 
 function editButton(el) {
@@ -94,24 +99,6 @@ function editButton(el) {
     startTitleEdit(el);
   });
   return edit;
-}
-
-function setAppLink(link, url) {
-  if (url) link.href = url;
-  else link.removeAttribute('href');
-  link.hidden = !url;
-}
-
-function cardIcon(className, svgBody, label = '') {
-  const icon = document.createElement('span');
-  icon.className = className;
-  if (label) {
-    icon.title = label;
-    icon.setAttribute('aria-label', label);
-  }
-  icon.innerHTML = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">${svgBody}</svg>`;
-  icon.hidden = true;
-  return icon;
 }
 
 const PR_ICON_SVG =
@@ -159,27 +146,17 @@ function createCard(isArchived) {
   repo.className = 'card-meta card-repo';
   const branch = document.createElement('div');
   branch.className = 'card-meta card-branch';
-  const icons = document.createElement('span');
-  icons.className = 'card-icons';
   const prIcons = document.createElement('span');
   prIcons.className = 'card-prs';
-  icons.append(
-    prIcons,
-    cardIcon(
-      'card-notes',
-      '<path d="M3 1.5h7l3 3v10H3z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' +
-        '<path d="M5.5 7h5M5.5 9.5h5M5.5 12h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
-      'Has notes',
-    ),
-  );
-  el.append(title, repo, branch, icons, openInClaudeLink(), seenToggleButton(el));
+  el.append(title, repo, branch, prIcons, notesButton(el), seenToggleButton(el));
   el.draggable = !isArchived;
 
   el.addEventListener('mouseenter', (event) => showTip(el, event));
   el.addEventListener('mousemove', moveTip);
   el.addEventListener('mouseleave', hideTip);
+  // The desktop app registers the claude:// protocol, so this opens the session in the app.
   el.addEventListener('click', () => {
-    if (!el._editing && !el._data.pending) openModal(el._data);
+    if (!el._editing && el._data.appLink) window.location.href = el._data.appLink;
   });
   if (!isArchived) {
     el.addEventListener('dragstart', (event) => {
@@ -204,20 +181,35 @@ function updateCard(el, card, isArchived) {
   el.dataset.id = card.id;
   const status = isArchived ? 'none' : card.status || 'none';
   el.className = `card status-${status}${card.pending ? ' pending' : ''}${el === dragging ? ' dragging' : ''}${el._editing ? ' editing' : ''}${card.attention ? ' attention' : ''}`;
+  el.classList.toggle('openable', Boolean(card.appLink));
   const [title, repo, branch] = el.children;
-  el.querySelector('.card-notes').hidden = !card.hasNotes;
+  const notes = el.querySelector('.card-notes-button');
+  notes.classList.toggle('has-notes', Boolean(card.hasNotes));
+  notes.title = card.hasNotes ? 'Notes' : 'Add notes';
   updatePullRequestIcons(el.querySelector('.card-prs'), el, card);
-  el.classList.toggle('has-icons', Boolean(card.hasNotes || card.prs.length));
-  if (!el._editing) {
-    title.firstChild.textContent = card.title;
-    setAppLink(el.querySelector('.card-open'), card.appLink);
-  }
+  el.classList.toggle('has-icons', card.prs.length > 0);
+  if (!el._editing) title.firstChild.textContent = card.title;
   el._archived = isArchived;
   updateSeenButtons(el);
-  repo.textContent = card.repo;
+  updateRepoLine(repo, card);
   repo.hidden = !card.repo;
   branch.textContent = card.branch;
   branch.hidden = !card.branch;
+}
+
+// The repository name links to its web page when the origin remote gives one.
+function updateRepoLine(repo, card) {
+  const signature = `${card.repo}\n${card.repoUrl}`;
+  if (repo.dataset.signature === signature) return;
+  repo.dataset.signature = signature;
+  if (!card.repoUrl) {
+    repo.replaceChildren(card.repo);
+    return;
+  }
+  const link = externalLink(card.repoUrl, card.repo);
+  link.draggable = false;
+  link.addEventListener('click', (event) => event.stopPropagation());
+  repo.replaceChildren(link);
 }
 
 function startTitleEdit(el) {
@@ -335,8 +327,8 @@ function normalizeText(text) {
 }
 
 // A card matches when every word of the query appears in its title, description, repository
-// or branch. The Markdown body is deliberately left out. Archived cards fade like the rest
-// but are left out of the count, which covers the columns only.
+// or branch. Archived cards fade like the rest but are left out of the count, which covers
+// the columns only.
 function applyFilters() {
   const terms = normalizeText(searchInput.value).split(/\s+/).filter(Boolean);
   const active = terms.length > 0;
@@ -426,7 +418,6 @@ function renderArchivedGroups(archived) {
 }
 
 function render(data) {
-  latest = data;
   const seen = new Set();
 
   const sync = (card, isArchived) => {
@@ -457,11 +448,6 @@ function render(data) {
   updateCounts();
   applyFilters();
   document.getElementById('archived-count').textContent = String(data.archived.length);
-
-  if (openCardId) {
-    const open = [...data.cards, ...data.archived].find((card) => card.id === openCardId);
-    if (open && open.updatedAt !== openStamp) openModal(open, true);
-  }
 }
 
 async function saveColumns() {
@@ -513,8 +499,8 @@ const SEEN_ACTIONS = {
 };
 
 // Sets or clears a card's highlight straight away and tells the server. A cleared highlight
-// stays off until Claude hands the turn back again. Only the seen/unseen buttons, on the card
-// and in its popup, call this.
+// stays off until Claude hands the turn back again. Only the card's seen/unseen button calls
+// this.
 function setSeen(el, seen) {
   if (el._data.attention === !seen) return;
   el._data.attention = !seen;
@@ -539,7 +525,6 @@ function seenToggleButton(el) {
   return button;
 }
 
-// Refreshes the card's button and, if this card's popup is open, the popup's button.
 function updateSeenButtons(el) {
   const action = seenAction(el);
   const button = el.querySelector('.card-seen-toggle');
@@ -549,80 +534,35 @@ function updateSeenButtons(el) {
     button.textContent = SEEN_ACTIONS[action].icon;
     button.title = SEEN_ACTIONS[action].label;
   }
-  if (openCardId === el.dataset.id) {
-    const popupButton = document.getElementById('modal-seen');
-    popupButton.hidden = !action;
-    if (action) popupButton.textContent = `${SEEN_ACTIONS[action].label} ${SEEN_ACTIONS[action].icon}`;
-  }
-}
-
-async function openModal(card, keepScroll = false) {
-  openCardId = card.id;
-  openStamp = card.updatedAt;
-  let detail;
-  try {
-    const response = await fetch(`/api/card/${encodeURIComponent(card.id)}`, { cache: 'no-store' });
-    if (!response.ok) return;
-    detail = await response.json();
-  } catch {
-    return;
-  }
-  const panel = modalEl.firstElementChild;
-  const scroll = keepScroll ? panel.scrollTop : 0;
-  document.getElementById('modal-title').textContent = detail.title;
-  const meta = [];
-  if (card.repo) meta.push(card.repoUrl ? externalLink(card.repoUrl, card.repo) : card.repo);
-  if (card.branch) meta.push(card.branch);
-  document
-    .getElementById('modal-meta')
-    .replaceChildren(...meta.flatMap((part, i) => (i ? [' · ', part] : [part])));
-  setAppLink(document.getElementById('modal-open'), card.appLink);
-  updateSeenButtons(cardEls.get(card.id));
-  document
-    .getElementById('modal-prs')
-    .replaceChildren(
-      ...detail.prs.map((url) => {
-        const status = card.prStatus[url];
-        const link = externalLink(url, pullRequestLabel(url));
-        link.className = `pr-pill pr-${status ? status.kind : 'unknown'}`;
-        link.title = status ? status.label : 'Status not checked yet';
-        return link;
-      }),
-    );
-  document.getElementById('modal-body').innerHTML = window.renderMarkdown(detail.body);
-  // A refresh while the popup is open must not overwrite what the user is typing.
-  if (!keepScroll || notes.cardId !== card.id) loadNotes(card.id, detail.notes);
-  modalEl.hidden = false;
-  requestAnimationFrame(growNotes);
-  panel.scrollTop = scroll;
-}
-
-function closeModal() {
-  if (modalEl.hidden) return;
-  saveNotes();
-  modalEl.hidden = true;
-  openCardId = null;
 }
 
 const notesInput = document.getElementById('notes-input');
 const notesStatus = document.getElementById('notes-status');
 const notes = { cardId: null, saved: '', timer: null };
 
-function loadNotes(cardId, text) {
-  saveNotes();
-  notes.cardId = cardId;
-  notes.saved = text || '';
-  notesInput.value = notes.saved;
-  notesStatus.textContent = '';
-}
-
-function growNotes() {
-  if (!notesInput.value) {
-    notesInput.style.height = '';
+async function openNotes(el) {
+  hideTip();
+  let text = '';
+  try {
+    const response = await fetch(`/api/notes/${encodeURIComponent(el.dataset.id)}`, { cache: 'no-store' });
+    if (!response.ok) return;
+    text = (await response.json()).notes;
+  } catch {
     return;
   }
-  notesInput.style.height = 'auto';
-  notesInput.style.height = `${notesInput.scrollHeight + 2}px`;
+  notes.cardId = el.dataset.id;
+  notes.saved = text;
+  notesInput.value = text;
+  notesStatus.textContent = '';
+  notesModal.hidden = false;
+  notesInput.focus();
+}
+
+function closeNotes() {
+  if (notesModal.hidden) return;
+  saveNotes();
+  notesModal.hidden = true;
+  notes.cardId = null;
 }
 
 function saveNotes({ keepalive = false } = {}) {
@@ -652,7 +592,6 @@ function saveNotes({ keepalive = false } = {}) {
 }
 
 notesInput.addEventListener('input', () => {
-  growNotes();
   notesStatus.textContent = '';
   clearTimeout(notes.timer);
   notes.timer = setTimeout(saveNotes, 700);
@@ -683,17 +622,11 @@ function showSyncState() {
   syncEl.classList.toggle('stale', stale);
 }
 
-document.getElementById('modal-close').addEventListener('click', closeModal);
-document.getElementById('modal-seen').addEventListener('click', () => {
-  const el = cardEls.get(openCardId);
-  const action = el && seenAction(el);
-  if (action) setSeen(el, action === 'seen');
-});
-modalEl.addEventListener('click', (event) => {
-  if (event.target === modalEl) closeModal();
+notesModal.addEventListener('click', (event) => {
+  if (event.target === notesModal) closeNotes();
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closeModal();
+  if (event.key === 'Escape') closeNotes();
 });
 
 buildColumns();
