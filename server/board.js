@@ -5,6 +5,7 @@ const { atomicWrite, readJson, readText } = require('../lib/fsutil');
 const { listStateIds, readState, removeSession, validId, notesFile } = require('../lib/state');
 const { readCard } = require('../lib/card');
 const { archivedSet, isDeleted } = require('../lib/desktop-sessions');
+const { readPullRequestStatus } = require('./pr-poller');
 
 const COLUMN_KEYS = ['todo', 'working', 'onhold', 'testing'];
 const MAX_TITLE = 200;
@@ -53,7 +54,35 @@ function hasNotes(id) {
   }
 }
 
-function toCard(id, state, card, userTitle) {
+// The colour category of each PR on the card: 'merged', 'failing', 'running' or 'ok', plus a
+// human label for the tooltip. PRs not checked yet are left out.
+function pullRequestStatus(prs, stored) {
+  const result = {};
+  for (const url of prs) {
+    const status = stored && stored[url];
+    if (!status) continue;
+    const ciLabel =
+      status.source === 'not-polled'
+        ? 'not polled: no gh account set for this owner in data/config.json'
+        : { failing: 'CI failing', running: 'CI running', passing: 'CI passing', none: 'no CI checks' }[status.ci] || 'CI unknown';
+    if (status.state === 'UNKNOWN') {
+      result[url] = {
+        kind: 'unknown',
+        label:
+          status.source === 'not-polled'
+            ? 'Status unknown: no gh account set for this owner in data/config.json'
+            : 'Status unavailable: the configured gh account cannot read this pull request',
+      };
+    } else if (status.state === 'MERGED') result[url] = { kind: 'merged', label: 'Merged' };
+    else if (status.state === 'CLOSED') result[url] = { kind: 'ok', label: 'Closed' };
+    else if (status.ci === 'failing') result[url] = { kind: 'failing', label: `Open · ${ciLabel}` };
+    else if (status.ci === 'running') result[url] = { kind: 'running', label: `Open · ${ciLabel}` };
+    else result[url] = { kind: 'ok', label: `Open · ${ciLabel}` };
+  }
+  return result;
+}
+
+function toCard(id, state, card, userTitle, prStatuses) {
   return {
     id,
     hasNotes: hasNotes(id),
@@ -62,6 +91,7 @@ function toCard(id, state, card, userTitle) {
     title: userTitle || (card ? card.title : DEFAULT_TITLE),
     description: card ? card.description : DEFAULT_DESCRIPTION,
     prs: card ? card.prs : [],
+    prStatus: card ? pullRequestStatus(card.prs, prStatuses) : {},
     repo: state.repo || '',
     repoUrl: /^https:\/\//.test(state.repoUrl || '') ? state.repoUrl : '',
     branch: state.branch || '',
@@ -74,6 +104,7 @@ function toCard(id, state, card, userTitle) {
 function buildBoard() {
   const archivedIds = archivedSet();
   const stored = readBoardFile();
+  const prStatuses = readPullRequestStatus();
   const live = [];
   const archived = [];
   const known = new Set();
@@ -86,7 +117,7 @@ function buildBoard() {
       continue;
     }
     known.add(id);
-    const card = toCard(id, state, readCard(id), stored.titles[id]);
+    const card = toCard(id, state, readCard(id), stored.titles[id], prStatuses);
     if (isArchived(state, archivedIds)) archived.push({ ...card, status: null });
     else live.push(card);
   }

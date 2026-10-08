@@ -102,6 +102,31 @@ function setAppLink(link, url) {
   link.hidden = !url;
 }
 
+function cardIcon(className, svgBody, label = '') {
+  const icon = document.createElement('span');
+  icon.className = className;
+  if (label) {
+    icon.title = label;
+    icon.setAttribute('aria-label', label);
+  }
+  icon.innerHTML = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">${svgBody}</svg>`;
+  icon.hidden = true;
+  return icon;
+}
+
+// Most urgent first: the card's PR icon takes the colour of its most urgent pull request.
+const PR_KIND_URGENCY = ['failing', 'running', 'ok', 'merged'];
+
+function updatePullRequestIcon(icon, card) {
+  icon.hidden = !card.prs.length;
+  const kinds = card.prs.map((url) => card.prStatus[url] && card.prStatus[url].kind).filter(Boolean);
+  const kind = PR_KIND_URGENCY.find((candidate) => kinds.includes(candidate));
+  icon.className = `card-pr${kind ? ` pr-${kind}` : ''}`;
+  const count = card.prs.length === 1 ? '1 pull request' : `${card.prs.length} pull requests`;
+  const summary = card.prs.map((url) => `${pullRequestLabel(url)}: ${card.prStatus[url] ? card.prStatus[url].label : 'not checked yet'}`);
+  icon.title = [count, ...summary].join('\n');
+}
+
 function createCard(isArchived) {
   const el = document.createElement('div');
   el.className = 'card';
@@ -112,17 +137,25 @@ function createCard(isArchived) {
   repo.className = 'card-meta card-repo';
   const branch = document.createElement('div');
   branch.className = 'card-meta card-branch';
-  const notesMark = document.createElement('span');
-  notesMark.className = 'card-notes';
-  notesMark.title = 'Has notes';
-  notesMark.setAttribute('aria-label', 'Has notes');
-  notesMark.innerHTML =
-    '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">' +
-    '<path d="M3 1.5h7l3 3v10H3z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' +
-    '<path d="M5.5 7h5M5.5 9.5h5M5.5 12h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
-    '</svg>';
-  notesMark.hidden = true;
-  el.append(title, repo, branch, notesMark, openInClaudeLink());
+  const icons = document.createElement('span');
+  icons.className = 'card-icons';
+  icons.append(
+    cardIcon(
+      'card-pr',
+      '<circle cx="4" cy="3.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+        '<circle cx="4" cy="12.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+        '<circle cx="12" cy="12.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+        '<path d="M4 5.3v5.4M12 10.7V7a2.5 2.5 0 0 0-2.5-2.5H7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
+        '<path d="M8.5 3 7 4.5 8.5 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
+    ),
+    cardIcon(
+      'card-notes',
+      '<path d="M3 1.5h7l3 3v10H3z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' +
+        '<path d="M5.5 7h5M5.5 9.5h5M5.5 12h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
+      'Has notes',
+    ),
+  );
+  el.append(title, repo, branch, icons, openInClaudeLink());
   el.draggable = !isArchived;
 
   el.addEventListener('mouseenter', (event) => showTip(el, event));
@@ -154,9 +187,10 @@ function updateCard(el, card, isArchived) {
   el.dataset.id = card.id;
   const status = isArchived ? 'none' : card.status || 'none';
   el.className = `card status-${status}${card.pending ? ' pending' : ''}${el === dragging ? ' dragging' : ''}${el._editing ? ' editing' : ''}`;
-  const [title, repo, branch, notesMark] = el.children;
-  notesMark.hidden = !card.hasNotes;
-  el.classList.toggle('has-notes', Boolean(card.hasNotes));
+  const [title, repo, branch] = el.children;
+  el.querySelector('.card-notes').hidden = !card.hasNotes;
+  updatePullRequestIcon(el.querySelector('.card-pr'), card);
+  el.classList.toggle('has-icons', Boolean(card.hasNotes || card.prs.length));
   if (!el._editing) {
     title.firstChild.textContent = card.title;
     setAppLink(el.querySelector('.card-open'), card.appLink);
@@ -271,12 +305,7 @@ function placeInOrder(container, ids) {
 }
 
 const searchInput = document.getElementById('search');
-const statusFilter = document.getElementById('status-filter');
 const filterCount = document.getElementById('search-count');
-
-for (const [value, [label]] of Object.entries(STATUSES)) {
-  statusFilter.append(new Option(label, value));
-}
 
 // Case- and accent-insensitive, so "sessio" finds "sessió".
 function normalizeText(text) {
@@ -287,19 +316,15 @@ function normalizeText(text) {
 }
 
 // A card matches when every word of the query appears in its title, description, repository
-// or branch (never the Markdown body) and, if a status is selected, it has that status.
-// Archived cards have no status, so a status filter never matches them.
+// or branch. The Markdown body is deliberately left out.
 function applyFilters() {
   const terms = normalizeText(searchInput.value).split(/\s+/).filter(Boolean);
-  const status = statusFilter.value;
-  const active = terms.length > 0 || Boolean(status);
+  const active = terms.length > 0;
   let matches = 0;
   for (const el of cardEls.values()) {
     const card = el._data;
     const haystack = normalizeText([card.title, card.description, card.repo, card.branch].join('\n'));
-    const hit =
-      terms.every((term) => haystack.includes(term)) &&
-      (!status || (!el._archived && card.status === status));
+    const hit = terms.every((term) => haystack.includes(term));
     el.classList.toggle('filter-miss', active && !hit);
     if (hit) matches++;
   }
@@ -313,7 +338,6 @@ searchInput.addEventListener('keydown', (event) => {
     applyFilters();
   }
 });
-statusFilter.addEventListener('change', applyFilters);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const archivedGroups = new Map();
@@ -472,7 +496,15 @@ async function openModal(card, keepScroll = false) {
   setAppLink(document.getElementById('modal-open'), card.appLink);
   document
     .getElementById('modal-prs')
-    .replaceChildren(...detail.prs.map((url) => externalLink(url, pullRequestLabel(url))));
+    .replaceChildren(
+      ...detail.prs.map((url) => {
+        const status = card.prStatus[url];
+        const link = externalLink(url, pullRequestLabel(url));
+        link.className = `pr-pill pr-${status ? status.kind : 'unknown'}`;
+        link.title = status ? status.label : 'Status not checked yet';
+        return link;
+      }),
+    );
   document.getElementById('modal-body').innerHTML = window.renderMarkdown(detail.body);
   // A refresh while the popup is open must not overwrite what the user is typing.
   if (!keepScroll || notes.cardId !== card.id) loadNotes(card.id, detail.notes);

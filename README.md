@@ -60,11 +60,30 @@ The page has four columns (**To do**, **On hold**, **Working on**, **Testing**),
 and the **Archived** section, grouped by the day of each card's last update for the last week
 (Today, Yesterday, Oct 5…) and under Older beyond that. It refreshes itself every 2 seconds.
 
-The search box and the status dropdown below the title fade out every card that does not match,
-so the matches stand out. The search looks at titles, descriptions, repositories and branches,
-never at the Markdown body, ignores case and accents, and requires every word typed; Escape
-clears it. The two combine: a card stands out only when it matches both. Archived cards have no
-status, so they always fade while a status is selected.
+The search box below the title fades out every card that does not match, so the matches stand
+out. It looks at titles, descriptions, repositories and branches, never at the Markdown body,
+ignores case and accents, and requires every word typed; Escape clears it.
+
+Pull requests are coloured by their state: red when CI fails, yellow while CI runs, purple once
+merged, green otherwise; hovering a pill shows the state in words. A card with pull requests
+shows a PR icon next to the notes one, in the colour of its most urgent pull request.
+
+Agents only list a conversation's pull requests (`--pr`). Their state is polled by the server
+itself (`server/pr-poller.js`), which writes it to `data/pr-status.json`. Every 15 seconds it
+reads all open pull requests in a single GitHub GraphQL query per account, which GitHub charges
+as one point whatever the number of pull requests (up to 100 per query): 240 of the account's
+5,000 points an hour. A merged or closed pull request is never read again. If fewer than 500
+points are left, polling pauses until GitHub's hourly quota resets.
+
+Which `gh` account reads which owner's pull requests is set in `data/config.json`, which is not
+in git (start from `setup/config.example.json`):
+
+```json
+{ "githubAccounts": { "your-org": "your-gh-user" } }
+```
+
+The account does not need to be `gh`'s active one. Pull requests of owners not listed are never
+polled; they show the state the Claude desktop app keeps for them, without CI.
 
 ## The server
 
@@ -139,10 +158,10 @@ Requirement: Node on the `PATH`. Hooks run `node` directly, with no shell.
 ```
 bin/        update-card.js (the agent's tool), ensure-server.js, stop-server.js, restart-server.js
 hooks/      one script per Claude Code event
-lib/        shared code: paths, state, cards, git, desktop app store, server probe
-server/     server.js (HTTP) and board.js (reconciliation and columns)
+lib/        shared code: paths, state, cards, git, desktop app store, server probe, PR status
+server/     server.js (HTTP), board.js (reconciliation and columns), pr-poller.js (PR state)
 public/     the page: index.html, app.js, styles.css, markdown.js
-setup/      settings.hooks.json, CLAUDE.md.section.md, apply.js
+setup/      settings.hooks.json, CLAUDE.md.section.md, apply.js, config.example.json
 data/       conversation data (not in git)
 ```
 

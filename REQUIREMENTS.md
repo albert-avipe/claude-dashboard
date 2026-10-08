@@ -139,7 +139,7 @@ Three levels of detail, from most to least visible:
 | On hover (tooltip) | Short description, worktree, time of the last update. |
 | On click (popup) | The long explanation rendered as Markdown, a link to the repository's web page (from its `origin` remote), and the pull request links. |
 | On the card (hover) and in the popup | A link that opens the session in the Claude desktop app. |
-| On the card, bottom-right corner | A small icon when the user has written notes on it. |
+| On the card, bottom-right corner | A small icon when the user has written notes on it, and another when the conversation has pull requests. |
 
 ### 5.3 User interaction
 
@@ -158,20 +158,23 @@ Three levels of detail, from most to least visible:
 - Column, position, edited titles and notes persist across page reloads.
 - Everything else is read-only: description and Markdown are not edited from the board.
 
-### 5.4 Search and status filter
+### 5.4 Search
 
-Below the page title and a horizontal separator, a search box with a magnifier icon and, to its
-right, a status dropdown.
+Below the page title and a horizontal separator, a search box with a magnifier icon. It matches
+the text typed against each card's title, short description, repository and branch, never
+against the Markdown body. Cards that do not match fade out so the ones that do stand out;
+nothing moves or disappears. The search is not saved.
 
-- The search matches the text typed against each card's title, short description, repository
-  and branch, never against the Markdown body.
-- The dropdown picks one status (or all of them).
-- Cards that do not match both fade out so the ones that do stand out; nothing moves or
-  disappears. Neither filter is saved.
+### 5.5 Pull request status
+
+Pull request links are coloured by state: red when CI fails, yellow while CI runs, purple when
+merged, green otherwise, with the state in words on hover; no legend. Claude only reports which
+pull requests a conversation has; the dashboard itself polls the state of open pull requests,
+so it stays current even when the conversation is idle.
 
 All four columns are as tall as the tallest one.
 
-### 5.5 Refresh
+### 5.6 Refresh
 
 The page **refreshes on its own** while it is open: a new card or a status change shows up
 within a few seconds without pressing F5. A refresh never loses the scroll position nor closes

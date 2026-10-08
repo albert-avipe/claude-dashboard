@@ -5,6 +5,7 @@ const path = require('path');
 const { ROOT, PORT } = require('../lib/paths');
 const { buildBoard, saveColumns, saveTitle, saveNotes, getCardDetail } = require('./board');
 const { APP_ID } = require('../lib/server-probe');
+const { startPullRequestPoller } = require('./pr-poller');
 
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const MAX_BODY = 1024 * 1024;
@@ -123,4 +124,5 @@ server.on('error', (error) => {
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`Claude Dashboard on http://127.0.0.1:${PORT}`);
+  startPullRequestPoller();
 });
