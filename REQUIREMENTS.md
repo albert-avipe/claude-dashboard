@@ -139,7 +139,7 @@ Three levels of detail, from most to least visible:
 | On hover (tooltip) | Short description, worktree, time of the last update. |
 | On click (popup) | The long explanation rendered as Markdown, a link to the repository's web page (from its `origin` remote), and the pull request links. |
 | On the card (hover) and in the popup | A link that opens the session in the Claude desktop app. |
-| On the card, bottom-right corner | A small icon when the user has written notes on it, and another when the conversation has pull requests. |
+| On the card, bottom-right corner | A small icon when the user has written notes on it, and one per pull request, in its state's colour, linking to it on GitHub. |
 
 ### 5.3 User interaction
 

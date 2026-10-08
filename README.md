@@ -74,8 +74,9 @@ ignores case and accents, and requires every word typed; Escape clears it. Archi
 searched too, but the match count next to the box covers the columns only.
 
 Pull requests are coloured by their state: red when CI fails, yellow while CI runs, purple once
-merged, green otherwise; hovering a pill shows the state in words. A card with pull requests
-shows a PR icon next to the notes one, in the colour of its most urgent pull request.
+merged, green otherwise; hovering a pill shows the state in words. A card shows one PR icon
+per pull request next to the notes one, each in its own colour; hovering it shows the
+repository and number, and clicking it opens the pull request on GitHub.
 
 Agents only list a conversation's pull requests (`--pr`). Their state is polled by the server
 itself (`server/pr-poller.js`), which writes it to `data/pr-status.json`. Every 15 seconds it

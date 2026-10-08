@@ -114,17 +114,39 @@ function cardIcon(className, svgBody, label = '') {
   return icon;
 }
 
-// Most urgent first: the card's PR icon takes the colour of its most urgent pull request.
-const PR_KIND_URGENCY = ['failing', 'running', 'ok', 'merged'];
+const PR_ICON_SVG =
+  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">' +
+  '<circle cx="4" cy="3.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+  '<circle cx="4" cy="12.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+  '<circle cx="12" cy="12.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+  '<path d="M4 5.3v5.4M12 10.7V7a2.5 2.5 0 0 0-2.5-2.5H7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
+  '<path d="M8.5 3 7 4.5 8.5 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '</svg>';
 
-function updatePullRequestIcon(icon, card) {
-  icon.hidden = !card.prs.length;
-  const kinds = card.prs.map((url) => card.prStatus[url] && card.prStatus[url].kind).filter(Boolean);
-  const kind = PR_KIND_URGENCY.find((candidate) => kinds.includes(candidate));
-  icon.className = `card-pr${kind ? ` pr-${kind}` : ''}`;
-  const count = card.prs.length === 1 ? '1 pull request' : `${card.prs.length} pull requests`;
-  const summary = card.prs.map((url) => `${pullRequestLabel(url)}: ${card.prStatus[url] ? card.prStatus[url].label : 'not checked yet'}`);
-  icon.title = [count, ...summary].join('\n');
+// One icon per pull request, in its state's colour, linking to it on GitHub. Rebuilt only when
+// the pull requests or their states change, so the icons do not flicker on every refresh.
+function updatePullRequestIcons(container, el, card) {
+  const signature = JSON.stringify(card.prs.map((url) => [url, card.prStatus[url] && card.prStatus[url].kind]));
+  if (container.dataset.signature === signature) return;
+  container.dataset.signature = signature;
+  container.replaceChildren(
+    ...card.prs.map((url) => {
+      const status = card.prStatus[url];
+      const link = document.createElement('a');
+      link.className = `card-pr pr-${status ? status.kind : 'unknown'}`;
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.draggable = false;
+      link.title = pullRequestLabel(url);
+      link.innerHTML = PR_ICON_SVG;
+      link.addEventListener('click', (event) => event.stopPropagation());
+      // The card's own tooltip would cover the link's, so it steps aside while over a link.
+      link.addEventListener('mouseenter', hideTip);
+      link.addEventListener('mouseleave', (event) => showTip(el, event));
+      return link;
+    }),
+  );
 }
 
 function createCard(isArchived) {
@@ -139,15 +161,10 @@ function createCard(isArchived) {
   branch.className = 'card-meta card-branch';
   const icons = document.createElement('span');
   icons.className = 'card-icons';
+  const prIcons = document.createElement('span');
+  prIcons.className = 'card-prs';
   icons.append(
-    cardIcon(
-      'card-pr',
-      '<circle cx="4" cy="3.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
-        '<circle cx="4" cy="12.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
-        '<circle cx="12" cy="12.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
-        '<path d="M4 5.3v5.4M12 10.7V7a2.5 2.5 0 0 0-2.5-2.5H7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
-        '<path d="M8.5 3 7 4.5 8.5 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
-    ),
+    prIcons,
     cardIcon(
       'card-notes',
       '<path d="M3 1.5h7l3 3v10H3z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>' +
@@ -189,7 +206,7 @@ function updateCard(el, card, isArchived) {
   el.className = `card status-${status}${card.pending ? ' pending' : ''}${el === dragging ? ' dragging' : ''}${el._editing ? ' editing' : ''}${card.attention ? ' attention' : ''}`;
   const [title, repo, branch] = el.children;
   el.querySelector('.card-notes').hidden = !card.hasNotes;
-  updatePullRequestIcon(el.querySelector('.card-pr'), card);
+  updatePullRequestIcons(el.querySelector('.card-prs'), el, card);
   el.classList.toggle('has-icons', Boolean(card.hasNotes || card.prs.length));
   if (!el._editing) {
     title.firstChild.textContent = card.title;
