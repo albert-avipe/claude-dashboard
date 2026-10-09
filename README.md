@@ -87,7 +87,8 @@ entry for the same session as the one before it is skipped, so back-to-back prom
 conversation show once, while switching between conversations shows every switch. The panel
 groups the last month by day (Today, Yesterday, Oct 7…), newest first, each entry with its time,
 the conversation's current title and its ticket, which copies on click. A conversation deleted
-since keeps the title it had at the time.
+since keeps the title it had at the time. Clicking anywhere outside the panel closes it (and only
+closes it: that click does not open a card).
 
 The search box below the title fades out every card that does not match, so the matches stand
 out. It looks at titles, descriptions, repositories, branches and tickets, ignores case and accents, and

@@ -767,6 +767,21 @@ document.getElementById('history-button').addEventListener('click', () => {
 });
 document.getElementById('history-close').addEventListener('click', closeHistory);
 
+// A click outside the open panel only closes it: it is caught before it reaches a card or a link,
+// so it never also opens a conversation.
+document.addEventListener(
+  'click',
+  (event) => {
+    if (historyPanel.hidden) return;
+    if (historyPanel.contains(event.target)) return;
+    if (event.target.closest('#history-button')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeHistory();
+  },
+  true,
+);
+
 buildColumns();
 poll();
 setInterval(poll, POLL_MS);
