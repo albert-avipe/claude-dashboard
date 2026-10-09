@@ -597,6 +597,12 @@ notesInput.addEventListener('input', () => {
   notes.timer = setTimeout(saveNotes, 700);
 });
 notesInput.addEventListener('blur', () => saveNotes());
+notesInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    closeNotes();
+  }
+});
 window.addEventListener('pagehide', () => saveNotes({ keepalive: true }));
 
 const STALE_AFTER_MS = 60 * 1000;

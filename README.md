@@ -66,7 +66,8 @@ the description, the worktree and the time of the last update. On a card:
   empty title restores the agent's one. `update-card.js` ignores `--title` on a card that
   already exists.
 - **The notes icon**, top right and always visible, opens a popup to write your own notes,
-  saved as you type. It is grey while there are none and amber once there are.
+  saved as you type; Ctrl+Enter (or clicking outside, or Escape) closes it. It is grey while
+  there are none and amber once there are.
 - **The PR icons**, bottom right, one per pull request in its state's colour: red when CI
   fails, yellow while CI runs, purple once merged, green otherwise. Hovering one shows the
   repository and number; clicking it opens the pull request on GitHub.
