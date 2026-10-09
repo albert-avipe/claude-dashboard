@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { ROOT, PORT } = require('../lib/paths');
-const { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, markUnseen, getNotes } = require('./board');
+const { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, markUnseen, getNotes, getHistory } = require('./board');
 const { APP_ID } = require('../lib/server-probe');
 const { startPullRequestPoller } = require('./pr-poller');
 
@@ -75,6 +75,7 @@ async function handle(req, res) {
 
   if (req.method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { app: APP_ID });
   if (req.method === 'GET' && pathname === '/api/board') return sendJson(res, 200, buildBoard());
+  if (req.method === 'GET' && pathname === '/api/history') return sendJson(res, 200, getHistory());
 
   const notesMatch = /^\/api\/notes\/([A-Za-z0-9_-]+)$/.exec(pathname);
   if (req.method === 'GET' && notesMatch) {

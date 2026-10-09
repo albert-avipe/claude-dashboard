@@ -146,9 +146,12 @@ function createCard(isArchived) {
   repo.className = 'card-meta card-repo';
   const branch = document.createElement('div');
   branch.className = 'card-meta card-branch';
+  const ticket = document.createElement('div');
+  ticket.className = 'card-meta card-ticket';
+  ticket.append(ticketButton());
   const prIcons = document.createElement('span');
   prIcons.className = 'card-prs';
-  el.append(title, repo, branch, prIcons, notesButton(el), seenToggleButton(el));
+  el.append(title, repo, branch, ticket, prIcons, notesButton(el), seenToggleButton(el));
   el.draggable = !isArchived;
 
   el.addEventListener('mouseenter', (event) => showTip(el, event));
@@ -195,6 +198,51 @@ function updateCard(el, card, isArchived) {
   repo.hidden = !card.repo;
   branch.textContent = card.branch;
   branch.hidden = !card.branch;
+  const ticket = el.querySelector('.card-ticket');
+  ticket.hidden = !card.ticket;
+  const ticketCopy = ticket.firstChild;
+  if (ticketCopy.dataset.ticket !== card.ticket && !ticketCopy.classList.contains('copied')) {
+    ticketCopy.dataset.ticket = card.ticket;
+    ticketCopy.textContent = card.ticket;
+  }
+}
+
+// The Clipboard API can be refused (some embedded browsers deny the permission); the older
+// copy command on a temporary text field still works there.
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+    document.body.append(field);
+    field.select();
+    const copied = document.execCommand('copy');
+    field.remove();
+    return copied;
+  }
+}
+
+// The ticket key copies itself to the clipboard on click, and says so for a moment.
+function ticketButton() {
+  const button = document.createElement('button');
+  button.className = 'ticket-copy';
+  button.type = 'button';
+  button.title = 'Copy ticket number';
+  button.addEventListener('click', async (event) => {
+    event.stopPropagation();
+    const key = button.dataset.ticket;
+    if (!key) return;
+    button.textContent = (await copyText(key)) ? 'copied' : 'copy failed';
+    button.classList.add('copied');
+    setTimeout(() => {
+      button.classList.remove('copied');
+      button.textContent = button.dataset.ticket;
+    }, 1200);
+  });
+  return button;
 }
 
 // The repository name links to its web page when the origin remote gives one.
@@ -326,8 +374,8 @@ function normalizeText(text) {
     .toLowerCase();
 }
 
-// A card matches when every word of the query appears in its title, description, repository
-// or branch. Archived cards fade like the rest but are left out of the count, which covers
+// A card matches when every word of the query appears in its title, description, repository,
+// branch or ticket. Archived cards fade like the rest but are left out of the count, which covers
 // the columns only.
 function applyFilters() {
   const terms = normalizeText(searchInput.value).split(/\s+/).filter(Boolean);
@@ -336,7 +384,7 @@ function applyFilters() {
   let total = 0;
   for (const el of cardEls.values()) {
     const card = el._data;
-    const haystack = normalizeText([card.title, card.description, card.repo, card.branch].join('\n'));
+    const haystack = normalizeText([card.title, card.description, card.repo, card.branch, card.ticket].join('\n'));
     const hit = terms.every((term) => haystack.includes(term));
     el.classList.toggle('filter-miss', active && !hit);
     if (el._archived) continue;
@@ -614,6 +662,7 @@ async function poll() {
     if (!response.ok) throw new Error(String(response.status));
     render(await response.json());
     lastUpdatedAt = Date.now();
+    if (!historyPanel.hidden) refreshHistory();
   } catch {}
   showSyncState();
 }
@@ -632,8 +681,91 @@ notesModal.addEventListener('click', (event) => {
   if (event.target === notesModal) closeNotes();
 });
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') closeNotes();
+  if (event.key !== 'Escape') return;
+  if (!notesModal.hidden) closeNotes();
+  else closeHistory();
 });
+
+const historyPanel = document.getElementById('history-panel');
+const historyList = document.getElementById('history-list');
+let historySignature = '';
+
+// One group per day, newest first: Today, Yesterday, then the date (Oct 7, Oct 6…).
+function historyDayLabel(timestamp, today) {
+  const day = startOfDay(new Date(timestamp));
+  const daysAgo = Math.round((today - day) / DAY_MS);
+  if (daysAgo <= 0) return 'Today';
+  if (daysAgo === 1) return 'Yesterday';
+  return day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+async function refreshHistory() {
+  let entries;
+  try {
+    const response = await fetch('/api/history', { cache: 'no-store' });
+    if (!response.ok) return;
+    entries = await response.json();
+  } catch {
+    return;
+  }
+  const today = startOfDay(new Date());
+  const signature = JSON.stringify([today.getTime(), entries]);
+  if (signature === historySignature) return;
+  historySignature = signature;
+
+  const groups = [];
+  for (const entry of entries) {
+    const label = historyDayLabel(entry.at, today);
+    if (!groups.length || groups[groups.length - 1].label !== label) groups.push({ label, entries: [] });
+    groups[groups.length - 1].entries.push(entry);
+  }
+  historyList.replaceChildren(
+    ...groups.map((group) => {
+      const section = document.createElement('section');
+      section.className = 'history-group';
+      const heading = document.createElement('h3');
+      heading.textContent = group.label;
+      section.append(
+        heading,
+        ...group.entries.map((entry) => {
+          const row = document.createElement('div');
+          row.className = 'history-entry';
+          const time = document.createElement('span');
+          time.className = 'history-time';
+          time.textContent = new Date(entry.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+          const title = document.createElement('span');
+          title.className = 'history-title';
+          title.textContent = entry.title;
+          row.append(time, title);
+          if (entry.ticket) {
+            const ticket = ticketButton();
+            ticket.dataset.ticket = entry.ticket;
+            ticket.textContent = entry.ticket;
+            row.append(ticket);
+          }
+          return row;
+        }),
+      );
+      return section;
+    }),
+  );
+  if (!entries.length) historyList.textContent = 'No prompts recorded yet.';
+}
+
+function openHistory() {
+  historyPanel.hidden = false;
+  refreshHistory();
+}
+
+function closeHistory() {
+  historyPanel.hidden = true;
+}
+
+document.getElementById('history-button').addEventListener('click', () => {
+  if (historyPanel.hidden) openHistory();
+  else closeHistory();
+});
+document.getElementById('history-close').addEventListener('click', closeHistory);
 
 buildColumns();
 poll();

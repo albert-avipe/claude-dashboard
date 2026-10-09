@@ -5,11 +5,15 @@ the exact command to run. Not in plan mode, not inside subagents.
 
 - **Creating the card**: in the first response of a conversation, run
   `node "{{REPO}}/bin/update-card.js" <session_id> --title "<text>" --description "<text>"`,
-  adding `--pr <url>` for any pull request already involved.
+  adding `--pr <url>` for any pull request already involved and `--ticket <KEY-123>` if the
+  conversation is about a ticket.
 - **Afterwards**: run it again only when something on the card changes: `--description` when
   the conversation has moved on enough that the old one no longer fits, `--pr <url>` for every
-  pull request opened or found in the conversation. Never pass `--title`: the title belongs to
-  the user, who edits it on the dashboard, and the script ignores it.
+  pull request opened or found in the conversation, `--ticket <KEY-123>` if the card has no
+  ticket yet and the conversation turns out to be about one. Never pass `--title`: the title
+  belongs to the user, who edits it on the dashboard, and the script ignores it.
+- **Ticket**: optional, one per card, set once. If the conversation later works on other
+  tickets, leave it; the script keeps the first one anyway.
 
 Rules for the content:
 - Title and description are written in the language the user has configured for Claude (the

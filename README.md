@@ -14,7 +14,7 @@ Three local pieces, no dependencies beyond Node:
 1. **One file per conversation** under `data/`, keyed by the Claude Code `session_id`:
    - `data/state/<id>.json`: status, repository, branch, worktree, the repository's web URL
      (from the `origin` remote) and timestamps. Only hooks write it.
-   - `data/cards/<id>.md`: title, description and pull requests. Only the agent writes it,
+   - `data/cards/<id>.md`: title, description, pull requests and ticket. Only the agent writes it,
      through `bin/update-card.js`.
    - `data/notes/<id>.md`: your own notes on the card. Only the server writes it, and no hook
      or agent ever reads it.
@@ -53,7 +53,8 @@ The page has four columns (**To do**, **On hold**, **Working on**, **Testing**),
 and the **Archived** section, grouped by the day of each card's last update for the last week
 (Today, Yesterday, Oct 5…) and under Older beyond that. It refreshes itself every 2 seconds.
 
-Each card shows its title, repository (a link to its web page) and branch. Hovering it shows
+Each card shows its title, repository (a link to its web page), branch and, when there is one,
+its ticket: clicking the ticket key copies it to the clipboard. Hovering the card shows
 the description, the worktree and the time of the last update. On a card:
 
 - **Clicking it** opens the session in the Claude desktop app, through
@@ -79,8 +80,17 @@ renaming a card leaves it glowing; only the ✓ clears it, until Claude's next t
 it glow again. Cards in *Processing* or *Background task* never glow, and closing a session
 or the app never makes a card glow: only a finished turn or Claude waiting for you does.
 
+**History**, next to the search box, opens a side panel listing which conversation you were
+working on and when, to look back over the day. The prompt hook appends an entry to
+`data/history.jsonl` every time a session moves into *Processing* from another status. An
+entry for the same session as the one before it is skipped, so back-to-back prompts in one
+conversation show once, while switching between conversations shows every switch. The panel
+groups the last month by day (Today, Yesterday, Oct 7…), newest first, each entry with its time,
+the conversation's current title and its ticket, which copies on click. A conversation deleted
+since keeps the title it had at the time.
+
 The search box below the title fades out every card that does not match, so the matches stand
-out. It looks at titles, descriptions, repositories and branches, ignores case and accents, and
+out. It looks at titles, descriptions, repositories, branches and tickets, ignores case and accents, and
 requires every word typed; Escape clears it. Archived cards are searched too, but the match
 count next to the box covers the columns only.
 
@@ -174,7 +184,7 @@ Requirement: Node on the `PATH`. Hooks run `node` directly, with no shell.
 ```
 bin/        update-card.js (the agent's tool), ensure-server.js, stop-server.js, restart-server.js
 hooks/      one script per Claude Code event
-lib/        shared code: paths, state, cards, git, desktop app store, server probe, PR status
+lib/        shared code: paths, state, cards, history, git, desktop app store, server probe, PR status
 server/     server.js (HTTP), board.js (reconciliation and columns), pr-poller.js (PR state)
 public/     the page: index.html, app.js, styles.css, favicon.svg
 setup/      settings.hooks.json, CLAUDE.md.section.md, apply.js, config.example.json

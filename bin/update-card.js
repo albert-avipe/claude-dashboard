@@ -4,7 +4,8 @@ const { validId } = require('../lib/state');
 const { readCard, writeCard } = require('../lib/card');
 
 const USAGE =
-  'Usage: node update-card.js <session_id> [--title <text>] [--description <text>] [--pr <url>]...';
+  'Usage: node update-card.js <session_id> [--title <text>] [--description <text>] [--pr <url>]... [--ticket <KEY-123>]';
+const TICKET_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
 
 function fail(message) {
   process.stderr.write(`update-card: ${message}\n${USAGE}\n`);
@@ -20,6 +21,7 @@ function parseArgs(argv) {
     if (flag === '--title') args.title = value;
     else if (flag === '--description') args.description = value;
     else if (flag === '--pr') args.prs.push(value);
+    else if (flag === '--ticket') args.ticket = value;
     // Accepted and ignored: agents with older instructions may still pass a Markdown body.
     else if (flag === '--body-file') continue;
     else fail(`unknown option ${flag}`);
@@ -41,6 +43,15 @@ const description = (args.description ?? (existing && existing.description) ?? '
 if (!title) fail('--title is required when the card is created');
 if (!description) fail('--description is required when the card is created');
 
+// One ticket per card, set once: a conversation that later touches other tickets keeps the first.
+let ticket = existing ? existing.ticket : '';
+if (args.ticket !== undefined) {
+  const key = args.ticket.trim().toUpperCase();
+  if (!TICKET_KEY.test(key)) fail(`--ticket must be a ticket key such as ABC-123, got "${args.ticket}"`);
+  if (!ticket) ticket = key;
+  else if (ticket !== key) process.stderr.write(`update-card: --ticket ignored, the card already has ${ticket}\n`);
+}
+
 const prs = [...new Set([...(existing ? existing.prs : []), ...args.prs])];
-writeCard(args.id, { title, description, prs, updatedAt: Date.now() });
+writeCard(args.id, { title, description, prs, ticket, updatedAt: Date.now() });
 console.log(`card updated: ${title}`);

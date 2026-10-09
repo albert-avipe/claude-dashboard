@@ -44,6 +44,7 @@ Claude Code: conversations on claude.ai web or in the Chrome extension are out.
 | Worktree | Mechanical | Never | Worktree path or name |
 | Branch | Mechanical | When it changes | Branch name |
 | Pull request links | Claude | When it opens or finds one | List of URLs |
+| Ticket | Claude, once; optional | Never, once set: a conversation that later touches other tickets keeps the first | Ticket key, e.g. `PMP-2216` |
 | Last update | Mechanical | Every turn | Date and time |
 
 The text Claude writes on a card (title and description) is in the **user's configured Claude
@@ -118,7 +119,7 @@ Decisions:
 
 | Where | What is shown |
 | --- | --- |
-| On the card | Title, repository (a link to its web page, from its `origin` remote), branch. Border or background colour by status. Long names wrap onto several lines instead of being cut. |
+| On the card | Title, repository (a link to its web page, from its `origin` remote), branch, ticket when there is one (clicking it copies the key to the clipboard). Border or background colour by status. Long names wrap onto several lines instead of being cut. |
 | On hover (tooltip) | Short description, worktree, time of the last update. |
 | On click | The session opens in the Claude desktop app. There is no popup with details. |
 | On the card, top-right corner | A notes icon, always visible: grey without notes, amber with them. It opens a popup with only the notes. |
@@ -149,11 +150,24 @@ Decisions:
 ### 5.4 Search
 
 Below the page title and a horizontal separator, a search box with a magnifier icon. It matches
-the text typed against each card's title, short description, repository and branch. Cards
+the text typed against each card's title, short description, repository, branch and ticket. Cards
 that do not match fade out so the ones that do stand out;
 nothing moves or disappears. The search is not saved.
 
-### 5.5 Pull request status
+### 5.5 History
+
+A **History** button opens a side panel on the right, to review at the end of the day what the
+user was working on and when.
+
+- An entry is recorded every time a card moves into *Processing* from any other status.
+- An entry for the same conversation as the previous one is dropped: alternating prompts to
+  two conversations all show (10:10 A, 10:11 B, 10:12 A, 10:15 B), several prompts in a row to
+  one conversation show once.
+- Entries are grouped by day (Today, Yesterday, Oct 7, Oct 6…) and sorted newest first. Each
+  shows its time, the conversation's title and, if any, its ticket, which copies to the
+  clipboard on click.
+
+### 5.6 Pull request status
 
 Pull request icons are coloured by state: red when CI fails, yellow while CI runs, purple when
 merged, green otherwise; no legend. Claude only reports which
@@ -162,7 +176,7 @@ so it stays current even when the conversation is idle.
 
 All four columns are as tall as the tallest one.
 
-### 5.6 Refresh
+### 5.7 Refresh
 
 The page **refreshes on its own** while it is open: a new card or a status change shows up
 within a few seconds without pressing F5. A refresh never loses the scroll position nor closes

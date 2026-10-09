@@ -6,6 +6,7 @@ const { listStateIds, readState, removeSession, validId, notesFile } = require('
 const { readCard } = require('../lib/card');
 const { archivedSet, isDeleted } = require('../lib/desktop-sessions');
 const { readPullRequestStatus } = require('./pr-poller');
+const { readHistory } = require('../lib/history');
 
 const COLUMN_KEYS = ['todo', 'working', 'onhold', 'testing'];
 const MAX_TITLE = 200;
@@ -98,6 +99,7 @@ function toCard(id, state, card, userTitle, prStatuses) {
     title: userTitle || (card ? card.title : DEFAULT_TITLE),
     description: card ? card.description : DEFAULT_DESCRIPTION,
     prs: card ? card.prs : [],
+    ticket: card ? card.ticket : '',
     prStatus: card ? pullRequestStatus(card.prs, prStatuses) : {},
     repo: state.repo || '',
     repoUrl: /^https:\/\//.test(state.repoUrl || '') ? state.repoUrl : '',
@@ -208,6 +210,28 @@ function saveNotes(id, notes) {
   }
 }
 
+const HISTORY_DAYS = 31;
+
+// History entries for the last month, newest first, with each conversation's current title and
+// ticket. The title saved with the entry is the fallback for sessions deleted since.
+function getHistory() {
+  const stored = readBoardFile();
+  const since = Date.now() - HISTORY_DAYS * 24 * 60 * 60 * 1000;
+  const cards = new Map();
+  return readHistory(since)
+    .reverse()
+    .map((entry) => {
+      if (!cards.has(entry.id)) cards.set(entry.id, readCard(entry.id));
+      const card = cards.get(entry.id);
+      return {
+        at: entry.at,
+        id: entry.id,
+        title: stored.titles[entry.id] || (card && card.title) || entry.title || DEFAULT_TITLE,
+        ticket: (card && card.ticket) || '',
+      };
+    });
+}
+
 function getNotes(id) {
   if (!validId(id) || !readState(id)) return null;
   return { notes: readText(notesFile(id)) || '' };
@@ -230,4 +254,4 @@ function markUnseen(id) {
   writeBoardFile(stored);
 }
 
-module.exports = { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, markUnseen, getNotes, COLUMN_KEYS };
+module.exports = { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, markUnseen, getNotes, getHistory, COLUMN_KEYS };

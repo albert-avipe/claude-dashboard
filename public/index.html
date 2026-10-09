@@ -29,6 +29,7 @@
         />
       </div>
       <span id="search-count" class="search-count"></span>
+      <button id="history-button" class="history-button" type="button">History</button>
     </div>
     <main id="board"></main>
     <section id="legend" class="legend" aria-label="Status legend"></section>
@@ -37,6 +38,13 @@
       <div id="archived" class="archived-groups"></div>
     </section>
     <div id="tip" class="tip" hidden></div>
+    <aside id="history-panel" class="history-panel" aria-label="History" hidden>
+      <header class="history-header">
+        <h2>History</h2>
+        <button id="history-close" class="history-close" type="button" aria-label="Close">&times;</button>
+      </header>
+      <div id="history-list" class="history-list"></div>
+    </aside>
     <div id="notes-modal" class="modal" hidden>
       <div class="modal-panel notes-panel" role="dialog" aria-modal="true" aria-label="Notes">
         <textarea
