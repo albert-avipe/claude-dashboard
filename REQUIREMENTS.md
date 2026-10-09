@@ -119,7 +119,7 @@ Decisions:
 
 | Where | What is shown |
 | --- | --- |
-| On the card | Title, repository (a link to its web page, from its `origin` remote), branch, ticket when there is one (clicking it copies the key to the clipboard). Border or background colour by status. Long names wrap onto several lines instead of being cut. |
+| On the card | Title, repository (a link to its web page, from its `origin` remote), branch, ticket when there is one (the key opens the ticket in Jira; a copy button beside it, shown on hover, copies the key). In the history, clicking a ticket key copies it. Border or background colour by status. Long names wrap onto several lines instead of being cut. |
 | On hover (tooltip) | Short description, worktree, time of the last update. |
 | On click | The session opens in the Claude desktop app. There is no popup with details. |
 | On the card, top-right corner | A notes icon, always visible: grey without notes, amber with them. It opens a popup with only the notes. |

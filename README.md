@@ -54,7 +54,8 @@ and the **Archived** section, grouped by the day of each card's last update for 
 (Today, Yesterday, Oct 5…) and under Older beyond that. It refreshes itself every 2 seconds.
 
 Each card shows its title, repository (a link to its web page), branch and, when there is one,
-its ticket: clicking the ticket key copies it to the clipboard. Hovering the card shows
+its ticket: the key opens the ticket in Jira (see `ticketUrl` below), and a copy button beside it,
+shown on hover, copies the key. Hovering the card shows
 the description, the worktree and the time of the last update. On a card:
 
 - **Clicking it** opens the session in the Claude desktop app, through
@@ -111,6 +112,14 @@ in git (start from `setup/config.example.json`):
 
 The account does not need to be `gh`'s active one. Pull requests of owners not listed are never
 polled; they show the state the Claude desktop app keeps for them, without CI.
+
+The same file sets where a card's ticket key links to, with `{ticket}` standing for the key:
+
+```json
+{ "ticketUrl": "https://your-site.atlassian.net/browse/{ticket}" }
+```
+
+Without it, the ticket shows as plain text.
 
 ## The server
 

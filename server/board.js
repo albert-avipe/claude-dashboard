@@ -1,5 +1,5 @@
 'use strict';
-const { BOARD_FILE } = require('../lib/paths');
+const { BOARD_FILE, CONFIG_FILE } = require('../lib/paths');
 const fs = require('fs');
 const { atomicWrite, readJson, readText } = require('../lib/fsutil');
 const { listStateIds, readState, removeSession, validId, notesFile } = require('../lib/state');
@@ -90,6 +90,14 @@ function pullRequestStatus(prs, stored) {
   return result;
 }
 
+// Where a ticket key links to, from data/config.json's "ticketUrl" pattern, for example
+// "https://your-site.atlassian.net/browse/{ticket}". No pattern, no link.
+function ticketUrl(ticket) {
+  const pattern = (readJson(CONFIG_FILE) || {}).ticketUrl;
+  if (!ticket || typeof pattern !== 'string' || !pattern.startsWith('https://')) return '';
+  return pattern.replace('{ticket}', encodeURIComponent(ticket));
+}
+
 function toCard(id, state, card, userTitle, prStatuses) {
   return {
     id,
@@ -100,6 +108,7 @@ function toCard(id, state, card, userTitle, prStatuses) {
     description: card ? card.description : DEFAULT_DESCRIPTION,
     prs: card ? card.prs : [],
     ticket: card ? card.ticket : '',
+    ticketUrl: card ? ticketUrl(card.ticket) : '',
     prStatus: card ? pullRequestStatus(card.prs, prStatuses) : {},
     repo: state.repo || '',
     repoUrl: /^https:\/\//.test(state.repoUrl || '') ? state.repoUrl : '',

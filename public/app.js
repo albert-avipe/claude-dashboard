@@ -146,9 +146,7 @@ function createCard(isArchived) {
   repo.className = 'card-meta card-repo';
   const branch = document.createElement('div');
   branch.className = 'card-meta card-branch';
-  const ticket = document.createElement('div');
-  ticket.className = 'card-meta card-ticket';
-  ticket.append(ticketButton());
+  const ticket = cardTicket();
   const prIcons = document.createElement('span');
   prIcons.className = 'card-prs';
   el.append(title, repo, branch, ticket, prIcons, notesButton(el), seenToggleButton(el));
@@ -198,12 +196,61 @@ function updateCard(el, card, isArchived) {
   repo.hidden = !card.repo;
   branch.textContent = card.branch;
   branch.hidden = !card.branch;
-  const ticket = el.querySelector('.card-ticket');
-  ticket.hidden = !card.ticket;
-  const ticketCopy = ticket.firstChild;
-  if (ticketCopy.dataset.ticket !== card.ticket && !ticketCopy.classList.contains('copied')) {
-    ticketCopy.dataset.ticket = card.ticket;
-    ticketCopy.textContent = card.ticket;
+  updateCardTicket(el.querySelector('.card-ticket'), card);
+}
+
+// On a card the ticket key opens the ticket (when data/config.json has a ticketUrl pattern) and
+// a copy button beside it, shown on hover, copies the key.
+function cardTicket() {
+  const line = document.createElement('div');
+  line.className = 'card-meta card-ticket';
+  const link = document.createElement('a');
+  link.className = 'ticket-link';
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.draggable = false;
+  link.addEventListener('click', (event) => event.stopPropagation());
+  const copy = document.createElement('button');
+  copy.className = 'card-action ticket-copy-button';
+  copy.type = 'button';
+  copy.title = 'Copy ticket number';
+  copy.innerHTML = COPY_ICON_SVG;
+  copy.addEventListener('click', async (event) => {
+    event.stopPropagation();
+    const key = line.dataset.ticket;
+    if (!key) return;
+    const copied = await copyText(key);
+    copy.classList.add(copied ? 'copied' : 'copy-failed');
+    copy.title = copied ? 'Copied' : 'Copy failed';
+    setTimeout(() => {
+      copy.classList.remove('copied', 'copy-failed');
+      copy.title = 'Copy ticket number';
+    }, 1200);
+  });
+  line.append(link, copy);
+  return line;
+}
+
+const COPY_ICON_SVG =
+  '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">' +
+  '<rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+  '<path d="M3 11V3a1 1 0 0 1 1-1h7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
+  '</svg>';
+
+function updateCardTicket(line, card) {
+  line.hidden = !card.ticket;
+  const signature = `${card.ticket}\n${card.ticketUrl}`;
+  if (line.dataset.signature === signature) return;
+  line.dataset.signature = signature;
+  line.dataset.ticket = card.ticket;
+  const link = line.querySelector('.ticket-link');
+  link.textContent = card.ticket;
+  if (card.ticketUrl) {
+    link.href = card.ticketUrl;
+    link.title = `Open ${card.ticket}`;
+  } else {
+    link.removeAttribute('href');
+    link.removeAttribute('title');
   }
 }
 
@@ -225,7 +272,8 @@ async function copyText(text) {
   }
 }
 
-// The ticket key copies itself to the clipboard on click, and says so for a moment.
+// In the history, the ticket key copies itself to the clipboard on click, and says so for a
+// moment.
 function ticketButton() {
   const button = document.createElement('button');
   button.className = 'ticket-copy';

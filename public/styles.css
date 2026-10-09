@@ -125,6 +125,12 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
 .card-repo::before { content: 'repo '; opacity: 0.6; }
 .card-branch::before { content: 'branch '; opacity: 0.6; }
 .card-ticket::before { content: 'ticket '; opacity: 0.6; }
+.ticket-link { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
+.ticket-link[href]:hover { color: #58a6ff; }
+.ticket-link:not([href]) { text-decoration: none; }
+.ticket-copy-button { padding: 0 3px; margin-left: 3px; line-height: 0; vertical-align: -1px; }
+.ticket-copy-button.copied { color: var(--ready); opacity: 1; }
+.ticket-copy-button.copy-failed { color: var(--danger); opacity: 1; }
 .ticket-copy {
   font: inherit;
   color: inherit;

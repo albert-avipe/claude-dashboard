@@ -1,5 +1,6 @@
 {
   "githubAccounts": {
     "your-org": "your-gh-user"
-  }
+  },
+  "ticketUrl": "https://your-site.atlassian.net/browse/{ticket}"
 }
