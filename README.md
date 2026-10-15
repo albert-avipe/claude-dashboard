@@ -71,7 +71,9 @@ the description, the worktree and the time of the last update. On a card:
   saved as you type; Ctrl+Enter (or clicking outside, or Escape) closes it. It is grey while
   there are none and amber once there are.
 - **The PR icons**, bottom right, one per pull request in its state's colour: red when CI
-  fails, yellow while CI runs, purple once merged, green otherwise. Hovering one shows the
+  fails, yellow while CI runs, purple once merged, green otherwise. A pull request ready to
+  merge (open, not a draft, CI green, approved, and GitHub says every branch rule is met)
+  shows a green check in a circle instead. Hovering one shows the
   repository and number; clicking it opens the pull request on GitHub.
 
 A card glows (green for *Ready*, amber for *Waiting*) when Claude has handed the turn back

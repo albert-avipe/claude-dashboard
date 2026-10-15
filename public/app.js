@@ -101,6 +101,13 @@ function editButton(el) {
   return edit;
 }
 
+// A pull request ready to merge shows a check in a circle instead of the pull request glyph.
+const READY_ICON_SVG =
+  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">' +
+  '<circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
+  '<path d="M5.2 8.2 7.1 10.1 10.9 6.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '</svg>';
+
 const PR_ICON_SVG =
   '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">' +
   '<circle cx="4" cy="3.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
@@ -126,7 +133,7 @@ function updatePullRequestIcons(container, el, card) {
       link.rel = 'noopener noreferrer';
       link.draggable = false;
       link.title = pullRequestLabel(url);
-      link.innerHTML = PR_ICON_SVG;
+      link.innerHTML = status && status.kind === 'ready' ? READY_ICON_SVG : PR_ICON_SVG;
       link.addEventListener('click', (event) => event.stopPropagation());
       // The card's own tooltip would cover the link's, so it steps aside while over a link.
       link.addEventListener('mouseenter', hideTip);
