@@ -22,7 +22,6 @@ const syncEl = document.getElementById('sync');
 const cardEls = new Map();
 const containers = new Map();
 let dragging = null;
-let saving = false;
 
 function buildColumns() {
   for (const [key, label] of COLUMNS) {
@@ -544,7 +543,7 @@ function render(data) {
     }
   }
 
-  if (!dragging && !saving) {
+  if (!dragging) {
     for (const [key] of COLUMNS) placeInOrder(containers.get(key).cards, data.columns[key] || []);
   }
   renderArchivedGroups(data.archived);
@@ -558,15 +557,30 @@ async function saveColumns() {
   for (const [key] of COLUMNS) {
     columns[key] = [...containers.get(key).cards.children].map((el) => el.dataset.id);
   }
-  saving = true;
-  try {
-    await fetch('/api/board', {
+  await writeThenRefresh(() =>
+    fetch('/api/board', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ columns }),
-    });
+    }),
+  );
+}
+
+// A refresh that left before a change was saved would paint the board as it was and undo the
+// change on screen for a moment. So while a change is being saved, the refresh in flight is
+// cancelled and no new one starts; once the server confirms, the board is refreshed at once.
+let pendingWrites = 0;
+let pollController = null;
+
+async function writeThenRefresh(request) {
+  pendingWrites++;
+  if (pollController) pollController.abort();
+  try {
+    await request();
+  } catch {
   } finally {
-    saving = false;
+    pendingWrites--;
+    if (pendingWrites === 0) poll();
   }
 }
 
@@ -609,11 +623,13 @@ function setSeen(el, seen) {
   el._data.attention = !seen;
   el.classList.toggle('attention', !seen);
   updateSeenButtons(el);
-  fetch(seen ? '/api/seen' : '/api/unseen', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: el.dataset.id }),
-  }).catch(() => {});
+  writeThenRefresh(() =>
+    fetch(seen ? '/api/seen' : '/api/unseen', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: el.dataset.id }),
+    }),
+  );
 }
 
 function seenToggleButton(el) {
@@ -712,13 +728,22 @@ const STALE_AFTER_MS = 60 * 1000;
 let lastUpdatedAt = 0;
 
 async function poll() {
+  if (pendingWrites > 0) return;
+  const controller = new AbortController();
+  pollController = controller;
   try {
-    const response = await fetch('/api/board', { cache: 'no-store' });
+    const response = await fetch('/api/board', { cache: 'no-store', signal: controller.signal });
     if (!response.ok) throw new Error(String(response.status));
-    render(await response.json());
+    const data = await response.json();
+    if (controller.signal.aborted) return;
+    render(data);
     lastUpdatedAt = Date.now();
     if (!historyPanel.hidden) refreshHistory();
-  } catch {}
+  } catch {
+    if (controller.signal.aborted) return;
+  } finally {
+    if (pollController === controller) pollController = null;
+  }
   showSyncState();
 }
 
