@@ -7,6 +7,7 @@ const { readCard } = require('../lib/card');
 const { archivedSet, isDeleted } = require('../lib/desktop-sessions');
 const { readPullRequestStatus } = require('./pr-poller');
 const { readHistory } = require('../lib/history');
+const { readArchivedAt } = require('./archive-watcher');
 
 const COLUMN_KEYS = ['todo', 'working', 'onhold', 'testing'];
 const MAX_TITLE = 200;
@@ -116,7 +117,7 @@ function toCard(id, state, card, userTitle, prStatuses) {
     branch: state.branch || '',
     worktree: state.worktree || '',
     status: state.status || 'ready',
-    updatedAt: (card && card.updatedAt) || state.updatedAt || state.createdAt || 0,
+    updatedAt: Math.max((card && card.updatedAt) || 0, state.updatedAt || 0, state.createdAt || 0),
   };
 }
 
@@ -124,6 +125,7 @@ function buildBoard() {
   const archivedIds = archivedSet();
   const stored = readBoardFile();
   const prStatuses = readPullRequestStatus();
+  const archivedAt = readArchivedAt();
   const live = [];
   const archived = [];
   const known = new Set();
@@ -137,10 +139,15 @@ function buildBoard() {
     }
     known.add(id);
     const card = { ...toCard(id, state, readCard(id), stored.titles[id], prStatuses), attention: needsAttention(state, stored.seen[id]) };
-    if (isArchived(state, archivedIds)) archived.push({ ...card, status: null, attention: false });
-    else live.push(card);
+    // Archived cards group and sort by when they were archived; for archivals the server did not
+    // see happen, by their last activity.
+    if (isArchived(state, archivedIds)) {
+      archived.push({ ...card, status: null, attention: false, archivedAt: archivedAt[id] || card.updatedAt });
+    } else {
+      live.push(card);
+    }
   }
-  archived.sort((a, b) => b.updatedAt - a.updatedAt);
+  archived.sort((a, b) => b.archivedAt - a.archivedAt);
 
   // Archived ids keep their stored column so an unarchived session returns to where it was.
   const normalized = { columns: {}, titles: {}, seen: {} };

@@ -478,13 +478,14 @@ function archivedGroupOf(timestamp, today) {
   return { key: 'older', label: 'Older' };
 }
 
-// Archived cards arrive sorted by last update, newest first, so groups come out in order too.
+// Archived cards arrive sorted by when they were archived, newest first, so groups come out in
+// order too.
 function renderArchivedGroups(archived) {
   const today = startOfDay(new Date());
   const order = [];
   const idsByGroup = new Map();
   for (const card of archived) {
-    const group = archivedGroupOf(card.updatedAt, today);
+    const group = archivedGroupOf(card.archivedAt, today);
     if (!idsByGroup.has(group.key)) {
       idsByGroup.set(group.key, []);
       order.push(group);

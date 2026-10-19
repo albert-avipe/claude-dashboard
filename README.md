@@ -50,8 +50,12 @@ version may change.
 ## The board
 
 The page has four columns (**To do**, **On hold**, **Working on**, **Testing**), a status legend
-and the **Archived** section, grouped by the day of each card's last update for the last week
-(Today, Yesterday, Oct 5…) and under Older beyond that. It refreshes itself every 2 seconds.
+and the **Archived** section, grouped by the day each card was archived for the last week
+(Today, Yesterday, Oct 5…) and under Older beyond that. The desktop app does not record when a
+session was archived, so the server watches its archive list every 10 seconds and records, in
+`data/archived-at.json`, the time the list changed to include each session (also right for one
+archived while the server was down). Sessions already archived when the watcher first ran use
+their last activity instead. It refreshes itself every 2 seconds.
 
 Each card shows its title, repository (a link to its web page), branch and, when there is one,
 its ticket: the key opens the ticket in Jira (see `ticketUrl` below), and a copy button beside it,
