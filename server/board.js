@@ -9,7 +9,7 @@ const { readPullRequestStatus } = require('./pr-poller');
 const { readHistory } = require('../lib/history');
 const { readArchivedAt } = require('./archive-watcher');
 
-const COLUMN_KEYS = ['todo', 'working', 'onhold', 'testing'];
+const COLUMN_KEYS = ['todo', 'working', 'onhold', 'pendingapproval'];
 const MAX_TITLE = 200;
 const MAX_NOTES = 200 * 1024;
 const DEFAULT_TITLE = 'New conversation';

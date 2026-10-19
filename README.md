@@ -49,7 +49,7 @@ version may change.
 
 ## The board
 
-The page has four columns (**To do**, **On hold**, **Working on**, **Testing**), a status legend
+The page has four columns (**To do**, **On hold**, **Working on**, **Pending approval**), a status legend
 and the **Archived** section, grouped by the day each card was archived for the last week
 (Today, Yesterday, Oct 5…) and under Older beyond that. The desktop app does not record when a
 session was archived, so the server watches its archive list every 10 seconds and records, in

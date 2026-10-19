@@ -3,7 +3,7 @@ const COLUMNS = [
   ['todo', 'To do'],
   ['onhold', 'On hold'],
   ['working', 'Working on'],
-  ['testing', 'Testing'],
+  ['pendingapproval', 'Pending approval'],
 ];
 const STATUSES = {
   processing: ['Processing', 'var(--processing)'],
