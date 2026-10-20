@@ -44,8 +44,11 @@ Three local pieces, no dependencies beyond Node:
 The **server** (`server/server.js`, plain Node, bound to `127.0.0.1` only) serves the page,
 reads `data/` and stores what you do on the board. It also reconciles sessions with the Claude
 desktop app: an archived session moves to **Archived** and a deleted one disappears. It reads
-that from `%APPDATA%\Claude\claude-code-sessions\`, an undocumented format that a new app
-version may change.
+that from the app's `claude-code-sessions\` folder, an undocumented format that a new app
+version may change. The folder is looked for under `%LOCALAPPDATA%\Claude-Data\<package>\` (the
+packaged app) and then under `%APPDATA%\Claude\`; the first one holding sessions is used, and
+`CLAUDE_DASHBOARD_APP_STORE` points the server at another one. While no folder is found, nothing
+is archived or deleted on the board, and the recorded archive times are kept.
 
 ## The board
 
@@ -215,5 +218,8 @@ data/       conversation data (not in git)
 - **A card stays in *Processing*.** If the session died without `SessionEnd`, there is no
   timeout (by design); it goes back to *Ready* on that session's next turn.
 - **An archived session does not move to Archived.** Check that `hostSessionId` is in
-  `data/state/<id>.json` and listed in the app store's `archived-sessions.idx`.
+  `data/state/<id>.json` and listed in the app store's `archived-sessions.idx`. If no card is
+  archived at all, the app has probably moved its store: find the folder holding
+  `archived-sessions.idx` and either add its location to `appStoreRoots` in `lib/paths.js` or
+  set `CLAUDE_DASHBOARD_APP_STORE` to its `claude-code-sessions` folder.
 - **A hook fails.** It never breaks the session: errors go to stderr and it exits with code 0.
