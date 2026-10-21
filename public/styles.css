@@ -203,6 +203,7 @@ a.card-action { text-decoration: none; font-style: normal; }
 }
 .tip .tip-desc { margin-bottom: 6px; }
 .tip .tip-line { color: var(--muted); }
+.tip .tip-notes { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 50vh; overflow: hidden; }
 
 .modal { position: fixed; inset: 0; z-index: 30; background: rgba(1, 4, 9, 0.7); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .modal[hidden], .tip[hidden] { display: none; }

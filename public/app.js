@@ -74,7 +74,8 @@ const NOTES_ICON_SVG =
   '<path d="M5.5 7h5M5.5 9.5h5M5.5 12h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
   '</svg>';
 
-// Always visible: grey without notes, amber with them. Opens the notes popup.
+// Always visible: grey without notes, amber with them. Opens the notes popup. While the pointer
+// is over it, the tooltip shows the notes instead of the card's details.
 function notesButton(el) {
   const button = document.createElement('button');
   button.className = 'card-action card-notes-button';
@@ -82,8 +83,11 @@ function notesButton(el) {
   button.innerHTML = NOTES_ICON_SVG;
   button.addEventListener('click', (event) => {
     event.stopPropagation();
+    hideTip();
     openNotes(el);
   });
+  button.addEventListener('mouseenter', () => showNotesTip(el));
+  button.addEventListener('mouseleave', (event) => showTip(el, event));
   return button;
 }
 
@@ -192,7 +196,7 @@ function updateCard(el, card, isArchived) {
   const [title, repo, branch] = el.children;
   const notes = el.querySelector('.card-notes-button');
   notes.classList.toggle('has-notes', Boolean(card.hasNotes));
-  notes.title = card.hasNotes ? 'Notes' : 'Add notes';
+  notes.setAttribute('aria-label', card.hasNotes ? 'Notes' : 'Add notes');
   updatePullRequestIcons(el.querySelector('.card-prs'), el, card);
   el.classList.toggle('has-icons', card.prs.length > 0);
   if (!el._editing) title.firstChild.textContent = card.title;
@@ -367,6 +371,7 @@ function startTitleEdit(el) {
 
 function showTip(el, event) {
   const card = el._data;
+  notesTipFor = null;
   tipEl.replaceChildren();
   const desc = document.createElement('div');
   desc.className = 'tip-desc';
@@ -385,7 +390,51 @@ function showTip(el, event) {
   moveTip(event);
 }
 
+// The notes are read when the pointer reaches the icon; the card tooltip only shows that it
+// is loading until they arrive, and nothing is drawn if the pointer has moved on by then.
+const NOTES_TIP_MAX = 1500;
+let notesTipFor = null;
+
+function tipLine(text) {
+  const line = document.createElement('div');
+  line.className = 'tip-line';
+  line.textContent = text;
+  return line;
+}
+
+function renderNotesTip(...children) {
+  tipEl.replaceChildren(...children);
+  tipEl.hidden = false;
+  moveTip(tipPointer);
+}
+
+async function showNotesTip(el) {
+  notesTipFor = el;
+  if (!el._data.hasNotes) {
+    renderNotesTip(tipLine('No notes yet. Click to add some.'));
+    return;
+  }
+  renderNotesTip(tipLine('Loading notes…'));
+  let text = null;
+  try {
+    const response = await fetch(`/api/notes/${encodeURIComponent(el.dataset.id)}`, { cache: 'no-store' });
+    if (response.ok) text = (await response.json()).notes;
+  } catch {}
+  if (notesTipFor !== el) return;
+  if (text === null) {
+    renderNotesTip(tipLine('Could not load the notes.'));
+    return;
+  }
+  const body = document.createElement('div');
+  body.className = 'tip-notes';
+  body.textContent = text.length > NOTES_TIP_MAX ? `${text.slice(0, NOTES_TIP_MAX).trimEnd()}…` : text;
+  renderNotesTip(body);
+}
+
+let tipPointer = { clientX: 0, clientY: 0 };
+
 function moveTip(event) {
+  tipPointer = { clientX: event.clientX, clientY: event.clientY };
   const margin = 14;
   const width = tipEl.offsetWidth;
   const height = tipEl.offsetHeight;
@@ -396,6 +445,7 @@ function moveTip(event) {
 }
 
 function hideTip() {
+  notesTipFor = null;
   tipEl.hidden = true;
 }
 

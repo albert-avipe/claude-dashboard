@@ -76,7 +76,9 @@ the description, the worktree and the time of the last update. On a card:
   already exists.
 - **The notes icon**, top right and always visible, opens a popup to write your own notes,
   saved as you type; Ctrl+Enter (or clicking outside, or Escape) closes it. It is grey while
-  there are none and amber once there are.
+  there are none and amber once there are. Hovering it switches the card's tooltip to the
+  notes themselves (the first 1,500 characters); moving back onto the card brings the usual
+  tooltip back.
 - **The PR icons**, bottom right, one per pull request in its state's colour: red when CI
   fails, yellow while CI runs, purple once merged, green otherwise. A pull request ready to
   merge (open, not a draft, CI green, approved, and GitHub says every branch rule is met)
