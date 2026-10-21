@@ -192,7 +192,8 @@ a.card-action { text-decoration: none; font-style: normal; }
 .tip {
   position: fixed;
   z-index: 20;
-  max-width: 340px;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 16px));
   background: #010409;
   border: 1px solid var(--border);
   border-radius: 6px;
