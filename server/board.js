@@ -8,6 +8,7 @@ const { archivedSet, isDeleted } = require('../lib/desktop-sessions');
 const { readPullRequestStatus } = require('./pr-poller');
 const { readHistory } = require('../lib/history');
 const { readArchivedAt } = require('./archive-watcher');
+const { mergeForkedSessions } = require('./forks');
 
 const COLUMN_KEYS = ['todo', 'working', 'onhold', 'pendingapproval'];
 const MAX_TITLE = 200;
@@ -122,6 +123,9 @@ function toCard(id, state, card, userTitle, prStatuses) {
 }
 
 function buildBoard() {
+  try {
+    mergeForkedSessions();
+  } catch {}
   const archivedIds = archivedSet();
   const stored = readBoardFile();
   const prStatuses = readPullRequestStatus();

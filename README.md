@@ -50,6 +50,12 @@ packaged app) and then under `%APPDATA%\Claude\`; the first one holding sessions
 `CLAUDE_DASHBOARD_APP_STORE` points the server at another one. While no folder is found, nothing
 is archived or deleted on the board, and the recorded archive times are kept.
 
+A rewind in the app continues the same conversation under a new Claude Code session, so two
+cards would point at it. The app's session file says which session the conversation runs on
+now (`cliSessionId`), and the server folds the older card into that one (`server/forks.js`): it
+keeps the newest description, adds every pull request, keeps the first ticket, appends the
+notes, and takes the older card's column position, edited title and history entries.
+
 ## The board
 
 The page has four columns (**To do**, **On hold**, **Working on**, **Pending approval**), a status legend
@@ -206,7 +212,8 @@ Requirement: Node on the `PATH`. Hooks run `node` directly, with no shell.
 bin/        update-card.js (the agent's tool), ensure-server.js, stop-server.js, restart-server.js
 hooks/      one script per Claude Code event
 lib/        shared code: paths, state, cards, history, git, desktop app store, server probe, PR status
-server/     server.js (HTTP), board.js (reconciliation and columns), pr-poller.js (PR state)
+server/     server.js (HTTP), board.js (reconciliation and columns), forks.js (rewound sessions),
+            archive-watcher.js (archive times), pr-poller.js (PR state)
 public/     the page: index.html, app.js, styles.css, favicon.svg
 setup/      settings.hooks.json, CLAUDE.md.section.md, apply.js, config.example.json
 data/       conversation data (not in git)
