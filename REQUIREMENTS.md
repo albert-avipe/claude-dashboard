@@ -207,7 +207,7 @@ Claude Code hooks do the mechanical part and watch the part that depends on the 
 
 | Moment | What the hook does |
 | --- | --- |
-| The user sends a prompt | Creates the card if it does not exist (with the content of §3.1); sets *Processing*. |
+| The user sends a prompt | Creates the card if it does not exist (with the content of §3.1); sets *Processing*. In the background, starts the server if it is down. |
 | Claude asks for input (question or permission) | Sets *Waiting*. |
 | Claude ends its response | Applies the logic of §4: *Background task* or *Ready*. **If the card does not exist yet, blocks the stop once and asks the agent to create it**, before it really stops. |
 | The session ends | Sets *Ready*. |
@@ -222,8 +222,8 @@ The hook only forces the card's creation, and only when the agent skipped it. La
 
 ### 6.4 Starting the server
 
-- The server starts on its own when any Claude Code session starts, if it is not already
-  running. It can also be started, stopped and restarted by hand.
+- The server starts on its own when any Claude Code session starts and on every prompt, if it
+  is not already running. It can also be started, stopped and restarted by hand.
 - Starting it never blocks or breaks a Claude Code session: if it fails, the session carries on
   normally and only the board is unavailable. Hooks keep writing the card files whether or not
   the server runs.

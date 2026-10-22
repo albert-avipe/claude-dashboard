@@ -25,8 +25,9 @@ Three local pieces, no dependencies beyond Node:
 
    | Event | Script | What it does |
    | --- | --- | --- |
-   | `SessionStart` | `hooks/session-start.js` | Starts the server if it is not running |
+   | `SessionStart` | `hooks/start-server.js` | Starts the server if it is not running |
    | `UserPromptSubmit` | `hooks/user-prompt-submit.js` | Creates the card, sets *Processing*, tells the agent its `session_id` and what the card needs |
+   | `UserPromptSubmit` | `hooks/start-server.js` | Starts the server if it is not running (in the background, the prompt does not wait) |
    | `PreToolUse` (`AskUserQuestion`), `PermissionRequest`, `Notification` (`permission_prompt`) | `hooks/waiting.js` | Sets *Waiting* |
    | `PostToolUse`, `PostToolUseFailure` | `hooks/resume.js` | Back to *Processing* if it was *Waiting* |
    | `Stop` | `hooks/stop.js` | Sets *Ready* or *Background task*; if the card does not exist yet, blocks the stop once and asks the agent to create it |
@@ -140,18 +141,23 @@ Without it, the ticket shows as plain text.
 
 ## The server
 
-You normally never start it yourself. The `SessionStart` hook runs whenever any Claude Code
-session starts or resumes. It asks port 7777 who is there: the server answers on
-`/api/health` with its own name, so the hook tells the dashboard apart from any other program.
-If the dashboard already runs, nothing happens; if the port is free, it launches the server as
-a detached background process that outlives the hook and the session. Open
+You normally never start it yourself. `hooks/start-server.js` runs whenever any Claude Code
+session starts or resumes, and on every prompt. It asks port 7777 who is there: the server
+answers on `/api/health` with its own name, so the hook tells the dashboard apart from any
+other program. If the dashboard already runs, nothing happens; if the port is free, it launches
+the server as a detached background process that outlives the hook. Open
 <http://127.0.0.1:7777>.
+
+The server still dies with the Claude Code session that launched it: the desktop app runs each
+session inside a Windows job object, which every process it starts stays in, detached or not,
+and closing a session (the app does that to idle ones) ends them all. The next prompt to any
+conversation starts it again.
 
 The port is always the same, so the page can be bookmarked. If another program holds it, the
 server does not start, and the reason is written to `data/server-error.txt`; `npm start` prints
 the same message. The file disappears as soon as the server is up again.
 
-The hook cannot hurt the session:
+The hook cannot hurt the session or slow a prompt down:
 
 - It is declared `async`, so Claude Code does not wait for it.
 - It never fails: every error is swallowed and it always exits with code 0, in a fraction of a

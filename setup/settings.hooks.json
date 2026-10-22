@@ -3,14 +3,15 @@
     "SessionStart": [
       {
         "hooks": [
-          { "type": "command", "command": "node", "args": ["{{REPO}}/hooks/session-start.js"], "async": true, "timeout": 10 }
+          { "type": "command", "command": "node", "args": ["{{REPO}}/hooks/start-server.js"], "async": true, "timeout": 10 }
         ]
       }
     ],
     "UserPromptSubmit": [
       {
         "hooks": [
-          { "type": "command", "command": "node", "args": ["{{REPO}}/hooks/user-prompt-submit.js"], "timeout": 10 }
+          { "type": "command", "command": "node", "args": ["{{REPO}}/hooks/user-prompt-submit.js"], "timeout": 10 },
+          { "type": "command", "command": "node", "args": ["{{REPO}}/hooks/start-server.js"], "async": true, "timeout": 10 }
         ]
       }
     ],
