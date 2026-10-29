@@ -59,7 +59,7 @@ conversation itself, one click away, says the rest.
 | Every Claude response | The status and the time are refreshed. The description and the pull requests only when they change. |
 | Session archived in Claude Code | The card moves to the **Archived** section, below the columns. |
 | Session deleted in Claude Code | The card disappears from the board. |
-| Conversation rewound in Claude Code, which continues it under a new session | The two cards become one, the new session's, keeping the user's title, notes, column and pull requests from the old one. |
+| Conversation rewound in Claude Code, which continues it under a new session | The two cards become one, the new session's, keeping the old card's content (titles, description, ticket, notes, column) and the pull requests of both. |
 
 There is no other way to close a card. When something is completely finished, the user
 archives the conversation in Claude; the four columns are all working columns.

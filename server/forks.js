@@ -3,6 +3,10 @@
 // session id, which would leave two cards for one conversation. The app's session file names the
 // Claude Code session it runs on now: that one keeps the card, and what the user and the agent
 // put on the older ones is folded into it before they are removed.
+//
+// The new session's first prompt reaches the hooks before the app records the switch, so for a
+// moment the app still names the older session. Nothing is merged until the session it names is
+// the newest card of the conversation.
 const fs = require('fs');
 const { BOARD_FILE, ARCHIVED_AT_FILE, HISTORY_FILE } = require('../lib/paths');
 const { atomicWrite, readJson, readText } = require('../lib/fsutil');
@@ -11,7 +15,7 @@ const { readCard, writeCard } = require('../lib/card');
 const { storedCliSessionId } = require('../lib/desktop-sessions');
 
 // [{ current, older: [ids, oldest first] }] for every app conversation with more than one card
-// whose current session has a card too.
+// whose newest card is the session the app runs on now.
 function findForks() {
   const byHost = new Map();
   for (const id of listStateIds()) {
@@ -23,24 +27,21 @@ function findForks() {
   const forks = [];
   for (const [hostSessionId, sessions] of byHost) {
     if (sessions.length < 2) continue;
-    const current = storedCliSessionId(hostSessionId);
-    if (!sessions.some((session) => session.id === current)) continue;
-    const older = sessions
-      .filter((session) => session.id !== current)
-      .sort((a, b) => a.createdAt - b.createdAt)
-      .map((session) => session.id);
-    forks.push({ current, older });
+    sessions.sort((a, b) => a.createdAt - b.createdAt);
+    const current = sessions[sessions.length - 1].id;
+    if (storedCliSessionId(hostSessionId) !== current) continue;
+    forks.push({ current, older: sessions.slice(0, -1).map((session) => session.id) });
   }
   return forks;
 }
 
-// The newest card's title and description, every pull request, and the first ticket set.
+// The oldest card's title and description, every pull request, and the first ticket set. The
+// agent of the new session writes its card believing there is none, from its latest turn only.
 function mergeCards(current, older) {
   const cards = [...older, current].map(readCard).filter(Boolean);
   if (!cards.length) return;
-  const latest = readCard(current) || cards[cards.length - 1];
   writeCard(current, {
-    ...latest,
+    ...cards[0],
     prs: [...new Set(cards.flatMap((card) => card.prs))],
     ticket: (cards.find((card) => card.ticket) || {}).ticket || '',
     updatedAt: Math.max(...cards.map((card) => card.updatedAt)),
