@@ -1,33 +1,40 @@
 'use strict';
-// Keeps data/pr-status.json up to date for every pull request on any card. Agents only list a
-// conversation's PRs; their state and CI are polled here, by the server, which is the file's
-// only writer.
+// Keeps data/pr-status.json up to date for the pull requests on the cards of conversations that
+// are not archived. Agents only list a conversation's PRs; their state and CI are polled here, by
+// the server, which is the file's only writer. Archived cards keep the last state polled.
 const { PR_STATUS_FILE } = require('../lib/paths');
 const { atomicWrite, readJson } = require('../lib/fsutil');
 const { listStateIds, readState } = require('../lib/state');
 const { readCard } = require('../lib/card');
 const { parsePullRequestUrl, githubAccounts, fetchPullRequests } = require('../lib/pr-status');
-const { storedPullRequestStates } = require('../lib/desktop-sessions');
+const { archivedSet, storedPullRequestStates } = require('../lib/desktop-sessions');
 
 const TICK_MS = 15 * 1000;
 // Below this many points left in the hour, polling waits for GitHub's quota to reset.
 const MIN_REMAINING = 500;
-const FINAL_STATES = new Set(['MERGED', 'CLOSED']);
+// A closed pull request can be reopened; a merged one cannot.
+const FINAL_STATES = new Set(['MERGED']);
 
 function readPullRequestStatus() {
   return readJson(PR_STATUS_FILE) || {};
 }
 
-// Every GitHub PR URL on a card, with its parsed parts and the desktop app's session id.
+// Every GitHub PR URL on a card, with its parsed parts, the desktop app's session id, and whether
+// any conversation that is not archived lists it.
 function trackedPullRequests() {
+  const archivedIds = archivedSet();
   const tracked = new Map();
   for (const id of listStateIds()) {
     const card = readCard(id);
     if (!card) continue;
     const hostSessionId = (readState(id) || {}).hostSessionId;
+    const live = !(hostSessionId && archivedIds.has(hostSessionId));
     for (const url of card.prs) {
       const parsed = parsePullRequestUrl(url);
-      if (parsed && !tracked.has(url)) tracked.set(url, { url, ...parsed, hostSessionId });
+      if (!parsed) continue;
+      const known = tracked.get(url);
+      if (!known) tracked.set(url, { url, ...parsed, hostSessionId, live });
+      else if (live && !known.live) tracked.set(url, { ...known, hostSessionId, live });
     }
   }
   return tracked;
@@ -48,6 +55,7 @@ async function pollOnce() {
 
     const byAccount = new Map();
     for (const pr of tracked.values()) {
+      if (!pr.live) continue;
       const user = accounts[pr.owner.toLowerCase()];
       const known = next[pr.url];
       if (!user) {
