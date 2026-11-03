@@ -178,7 +178,8 @@ orange icon of its own), ready to merge (CI green, approvals met, nothing else b
 check in a circle), and otherwise the plain icon in green. Claude only reports which
 pull requests a conversation has; the dashboard itself polls the state of the pull requests of
 conversations that are not archived, until they are merged (a closed one can be reopened), so it
-stays current even when the conversation is idle.
+stays current even when the conversation is idle. On an archived card, hovering a pull request
+icon that is not merged reads its state again.
 
 All four columns are as tall as the tallest one.
 

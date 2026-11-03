@@ -1,7 +1,8 @@
 'use strict';
 // Keeps data/pr-status.json up to date for the pull requests on the cards of conversations that
 // are not archived. Agents only list a conversation's PRs; their state and CI are polled here, by
-// the server, which is the file's only writer. Archived cards keep the last state polled.
+// the server, which is the file's only writer. Archived cards keep the last state polled, unless
+// the board asks for one of their pull requests (refreshPullRequest).
 const { PR_STATUS_FILE } = require('../lib/paths');
 const { atomicWrite, readJson } = require('../lib/fsutil');
 const { listStateIds, readState } = require('../lib/state');
@@ -41,11 +42,18 @@ function trackedPullRequests() {
 }
 
 const pausedUntil = new Map();
-let running = false;
+let pollPending = false;
+
+// The poll and on-demand refreshes both rewrite data/pr-status.json from what they read, so they
+// take turns.
+let turn = Promise.resolve();
+function exclusive(task) {
+  const result = turn.then(task, task);
+  turn = result.catch(() => {});
+  return result;
+}
 
 async function pollOnce() {
-  if (running) return;
-  running = true;
   try {
     const tracked = trackedPullRequests();
     const statuses = readPullRequestStatus();
@@ -84,15 +92,43 @@ async function pollOnce() {
       } catch {}
     }
     if (JSON.stringify(next) !== JSON.stringify(statuses)) atomicWrite(PR_STATUS_FILE, JSON.stringify(next, null, 2));
-  } catch {
-  } finally {
-    running = false;
-  }
+  } catch {}
+}
+
+function schedulePoll() {
+  if (pollPending) return;
+  pollPending = true;
+  exclusive(pollOnce).finally(() => {
+    pollPending = false;
+  });
+}
+
+const REFRESH_MIN_MS = TICK_MS;
+
+// Reads one pull request now. The board asks for it when the pointer reaches a pull request icon
+// on an archived card, which the poll leaves alone. A merged pull request, one read in the last
+// 15 seconds, or one no configured account reads keeps its stored state.
+function refreshPullRequest(url) {
+  return exclusive(async () => {
+    const pr = trackedPullRequests().get(url);
+    if (!pr) throw new Error('unknown pull request');
+    const known = readPullRequestStatus()[url];
+    if (known && known.source === 'github' && FINAL_STATES.has(known.state)) return;
+    if (known && Date.now() - (known.checkedAt || 0) < REFRESH_MIN_MS) return;
+    const user = githubAccounts()[pr.owner.toLowerCase()];
+    if (!user || (pausedUntil.get(user) || 0) > Date.now()) return;
+    const { results } = await fetchPullRequests([pr], user);
+    const now = Date.now();
+    const fresh = results[url]
+      ? { ...results[url], source: 'github', checkedAt: now }
+      : { state: 'UNKNOWN', ci: 'unknown', source: 'unreadable', checkedAt: now };
+    atomicWrite(PR_STATUS_FILE, JSON.stringify({ ...readPullRequestStatus(), [url]: fresh }, null, 2));
+  });
 }
 
 function startPullRequestPoller() {
-  pollOnce();
-  setInterval(pollOnce, TICK_MS).unref();
+  schedulePoll();
+  setInterval(schedulePoll, TICK_MS).unref();
 }
 
-module.exports = { startPullRequestPoller, readPullRequestStatus };
+module.exports = { startPullRequestPoller, readPullRequestStatus, refreshPullRequest };

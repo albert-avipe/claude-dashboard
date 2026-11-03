@@ -134,6 +134,25 @@ const PR_ICON_SVG =
 
 const PR_KIND_ICONS = { ready: READY_ICON_SVG, closed: CLOSED_ICON_SVG, conflict: CONFLICT_ICON_SVG };
 
+// The server does not poll the pull requests of archived cards; hovering one of their icons asks
+// it to read that pull request once, unless it is merged or was asked for in the last 15 seconds.
+const PR_REFRESH_MIN_MS = 15 * 1000;
+const prRefreshedAt = new Map();
+
+function refreshArchivedPullRequest(el, url) {
+  const status = el._data.prStatus[url];
+  if (status && status.kind === 'merged') return;
+  if (Date.now() - (prRefreshedAt.get(url) || 0) < PR_REFRESH_MIN_MS) return;
+  prRefreshedAt.set(url, Date.now());
+  writeThenRefresh(() =>
+    fetch('/api/pr-refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    }),
+  );
+}
+
 // One icon per pull request, in its state's colour, linking to it on GitHub. Rebuilt only when
 // the pull requests or their states change, so the icons do not flicker on every refresh.
 function updatePullRequestIcons(container, el, card) {
@@ -153,7 +172,10 @@ function updatePullRequestIcons(container, el, card) {
       link.innerHTML = PR_KIND_ICONS[status && status.kind] || PR_ICON_SVG;
       link.addEventListener('click', (event) => event.stopPropagation());
       // The card's own tooltip would cover the link's, so it steps aside while over a link.
-      link.addEventListener('mouseenter', hideTip);
+      link.addEventListener('mouseenter', () => {
+        hideTip();
+        if (el._archived) refreshArchivedPullRequest(el, url);
+      });
       link.addEventListener('mouseleave', (event) => showTip(el, event));
       return link;
     }),

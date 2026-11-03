@@ -5,7 +5,7 @@ const path = require('path');
 const { ROOT, PORT } = require('../lib/paths');
 const { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, markUnseen, getNotes, getHistory } = require('./board');
 const { APP_ID } = require('../lib/server-probe');
-const { startPullRequestPoller } = require('./pr-poller');
+const { startPullRequestPoller, refreshPullRequest } = require('./pr-poller');
 const { startArchiveWatcher } = require('./archive-watcher');
 
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -100,13 +100,14 @@ async function handle(req, res) {
     '/api/notes': (payload) => saveNotes(payload.id, payload.notes),
     '/api/seen': (payload) => markSeen(payload.id),
     '/api/unseen': (payload) => markUnseen(payload.id),
+    '/api/pr-refresh': (payload) => refreshPullRequest(payload.url),
   };
   if (req.method === 'POST' && writes[pathname]) {
     if (!String(req.headers['content-type'] || '').includes('application/json')) {
       return sendJson(res, 415, { error: 'json required' });
     }
     try {
-      writes[pathname](JSON.parse(await readBody(req)));
+      await writes[pathname](JSON.parse(await readBody(req)));
       return sendJson(res, 200, { ok: true });
     } catch (error) {
       return sendJson(res, 400, { error: error.message });

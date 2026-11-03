@@ -125,7 +125,8 @@ reads the pull requests of every conversation that is not archived in a single G
 query per account, which GitHub charges as one point whatever the number of pull requests (up to
 100 per query): 240 of the account's 5,000 points an hour. A merged pull request is never read
 again; a closed one is, because it can be reopened. An archived conversation's pull requests are
-not read either, and keep the last state polled. If fewer than 500 points are left, polling
+not polled, and keep the last state read; hovering one of their icons reads that pull request
+once, unless it is merged or was read in the last 15 seconds. If fewer than 500 points are left, polling
 pauses until GitHub's hourly quota resets.
 
 Which `gh` account reads which owner's pull requests is set in `data/config.json`, which is not
