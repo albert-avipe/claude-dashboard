@@ -74,8 +74,8 @@ function hasNotes(id) {
   }
 }
 
-// The colour category of each PR on the card: 'merged', 'failing', 'running', 'ready' (ready
-// to merge), 'ok' or 'unknown'. PRs not checked yet are left out.
+// The icon of each PR on the card, by priority: 'merged', 'closed', 'running', 'failing',
+// 'conflict' (merge conflicts), 'ready' (ready to merge), 'ok'; 'unknown' when it cannot be read. PRs not checked yet are left out.
 function pullRequestStatus(prs, stored) {
   const result = {};
   for (const url of prs) {
@@ -84,9 +84,10 @@ function pullRequestStatus(prs, stored) {
     let kind = 'ok';
     if (status.state === 'UNKNOWN') kind = 'unknown';
     else if (status.state === 'MERGED') kind = 'merged';
-    else if (status.state === 'CLOSED') kind = 'ok';
-    else if (status.ci === 'failing') kind = 'failing';
+    else if (status.state === 'CLOSED') kind = 'closed';
     else if (status.ci === 'running') kind = 'running';
+    else if (status.ci === 'failing') kind = 'failing';
+    else if (status.conflicts) kind = 'conflict';
     else if (status.ready) kind = 'ready';
     result[url] = { kind };
   }

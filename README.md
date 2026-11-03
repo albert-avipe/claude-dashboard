@@ -89,11 +89,13 @@ the description, the worktree and the time of the last update. On a card:
   there are none and amber once there are. Hovering it switches the card's tooltip to the
   notes themselves (the first 1,500 characters); moving back onto the card brings the usual
   tooltip back.
-- **The PR icons**, bottom right, one per pull request in its state's colour: red when CI
-  fails, yellow while CI runs, purple once merged, green otherwise. A pull request ready to
-  merge (open, not a draft, CI green, approved, and GitHub says every branch rule is met)
-  shows a green check in a circle instead. Hovering one shows the
-  repository and number; clicking it opens the pull request on GitHub.
+- **The PR icons**, bottom right, one per pull request. Each shows the first of these that
+  applies: merged (purple), closed without merging (GitHub's closed pull request icon, red),
+  CI running (yellow; any check still running counts, even if another has already failed),
+  CI failed (red), merge conflicts (Octicons' git-compare icon, orange), ready to merge (a
+  green check in a circle: open, not a draft, CI green, approved, and GitHub says every branch
+  rule is met), and otherwise the plain icon in green. Hovering one shows the repository and
+  number; clicking it opens the pull request on GitHub.
 
 A card glows (green for *Ready*, amber for *Waiting*) when Claude has handed the turn back
 since you last dismissed it with the ✓ that appears on the card on hover. Opening, dragging or

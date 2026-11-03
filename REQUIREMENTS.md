@@ -171,9 +171,11 @@ user was working on and when.
 
 ### 5.6 Pull request status
 
-Pull request icons are coloured by state: red when CI fails, yellow while CI runs, purple when
-merged, green otherwise; no legend. A pull request ready to merge (CI green, approvals met,
-nothing else blocking) shows a green check in a circle instead. Claude only reports which
+Each pull request icon shows the first state that applies, in this order, with no legend:
+merged (purple), closed without merging (GitHub's closed pull request icon, red), CI running
+(yellow, even when another check has already failed), CI failed (red), merge conflicts (an
+orange icon of its own), ready to merge (CI green, approvals met, nothing else blocking: a green
+check in a circle), and otherwise the plain icon in green. Claude only reports which
 pull requests a conversation has; the dashboard itself polls the state of the pull requests of
 conversations that are not archived, until they are merged (a closed one can be reopened), so it
 stays current even when the conversation is idle.

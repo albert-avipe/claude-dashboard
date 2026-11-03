@@ -13,6 +13,7 @@
   --waiting: #d29922;
   --none: #6e7681;
   --danger: #f85149;
+  --conflict: #db6d28;
 }
 
 * { box-sizing: border-box; }
@@ -86,6 +87,8 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
 .card-pr.pr-merged { color: var(--background); }
 .card-pr.pr-running { color: var(--waiting); }
 .card-pr.pr-failing { color: var(--danger); }
+.card-pr.pr-closed { color: var(--danger); }
+.card-pr.pr-conflict { color: var(--conflict); }
 .card.dragging { opacity: 0.4; }
 .card.pending { font-style: italic; }
 .card.status-processing { border-left-color: var(--processing); }

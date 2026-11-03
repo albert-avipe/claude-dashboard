@@ -111,6 +111,18 @@ const READY_ICON_SVG =
   '<path d="M5.2 8.2 7.1 10.1 10.9 6.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' +
   '</svg>';
 
+// A closed pull request shows GitHub's closed pull request glyph.
+const CLOSED_ICON_SVG =
+  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">' +
+  '<path fill="currentColor" d="M3.25 1A2.25 2.25 0 0 1 4 5.372v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.251 2.251 0 0 1 3.25 1Zm9.5 5.5a.75.75 0 0 1 .75.75v3.378a2.251 2.251 0 1 1-1.5 0V7.25a.75.75 0 0 1 .75-.75Zm-2.03-5.273a.75.75 0 0 1 1.06 0l.97.97.97-.97a.748.748 0 0 1 1.265.332.75.75 0 0 1-.205.729l-.97.97.97.97a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-.97-.97-.97.97a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l.97-.97-.97-.97a.75.75 0 0 1 0-1.06ZM2.5 3.25a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0ZM3.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm9.5 0a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"/>' +
+  '</svg>';
+
+// Merge conflicts show Octicons' git-compare glyph.
+const CONFLICT_ICON_SVG =
+  '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">' +
+  '<path fill="currentColor" d="M9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM6 12v-1.646a.25.25 0 0 1 .427-.177l2.396 2.396a.25.25 0 0 1 0 .354l-2.396 2.396A.25.25 0 0 1 6 15.146V13.5H5A2.5 2.5 0 0 1 2.5 11V5.372a2.25 2.25 0 1 1 1.5 0V11a1 1 0 0 0 1 1ZM4 3.25a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0ZM12.75 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"/>' +
+  '</svg>';
+
 const PR_ICON_SVG =
   '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">' +
   '<circle cx="4" cy="3.5" r="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/>' +
@@ -119,6 +131,8 @@ const PR_ICON_SVG =
   '<path d="M4 5.3v5.4M12 10.7V7a2.5 2.5 0 0 0-2.5-2.5H7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>' +
   '<path d="M8.5 3 7 4.5 8.5 6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>' +
   '</svg>';
+
+const PR_KIND_ICONS = { ready: READY_ICON_SVG, closed: CLOSED_ICON_SVG, conflict: CONFLICT_ICON_SVG };
 
 // One icon per pull request, in its state's colour, linking to it on GitHub. Rebuilt only when
 // the pull requests or their states change, so the icons do not flicker on every refresh.
@@ -136,7 +150,7 @@ function updatePullRequestIcons(container, el, card) {
       link.rel = 'noopener noreferrer';
       link.draggable = false;
       link.title = pullRequestLabel(url);
-      link.innerHTML = status && status.kind === 'ready' ? READY_ICON_SVG : PR_ICON_SVG;
+      link.innerHTML = PR_KIND_ICONS[status && status.kind] || PR_ICON_SVG;
       link.addEventListener('click', (event) => event.stopPropagation());
       // The card's own tooltip would cover the link's, so it steps aside while over a link.
       link.addEventListener('mouseenter', hideTip);
