@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 'use strict';
 // Merges setup/settings.hooks.json into ~/.claude/settings.json and setup/CLAUDE.md.section.md
-// into ~/.claude/CLAUDE.md, replacing {{REPO}} with this checkout's path. Idempotent; writes a
-// .bak copy before touching either file.
+// into ~/.claude/CLAUDE.md, replacing {{REPO}} with this checkout's path, and on Windows registers
+// the scheduled task that starts the server. Idempotent; writes a .bak copy before touching either
+// file.
 const fs = require('fs');
+const { spawnSync } = require('child_process');
+const { TASK_NAME } = require('../lib/startup-task');
 const os = require('os');
 const path = require('path');
 
@@ -59,5 +62,18 @@ function mergeInstruction() {
   console.log(`instruction written to ${claudeMdFile}`);
 }
 
+function registerStartupTask() {
+  if (process.platform !== 'win32') return;
+  const result = spawnSync(
+    'powershell',
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'startup-task.ps1'),
+      '-Repo', path.resolve(__dirname, '..'), '-Node', process.execPath, '-TaskName', TASK_NAME],
+    { encoding: 'utf8' },
+  );
+  if (result.status === 0) console.log(result.stdout.trim());
+  else console.log(`scheduled task not registered; the hooks start the server themselves: ${(result.stderr || result.stdout || '').trim()}`);
+}
+
 mergeHooks();
 mergeInstruction();
+registerStartupTask();

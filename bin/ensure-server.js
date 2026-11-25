@@ -5,8 +5,9 @@ const { spawn } = require('child_process');
 const { ROOT, PORT, SERVER_ERROR_FILE } = require('../lib/paths');
 const { atomicWrite } = require('../lib/fsutil');
 const { probePort } = require('../lib/server-probe');
+const { runStartupTask } = require('../lib/startup-task');
 
-const START_TIMEOUT_MS = 3000;
+const START_TIMEOUT_MS = 5000;
 
 function portBusyMessage() {
   return (
@@ -48,12 +49,14 @@ async function ensureServer() {
     recordError(portBusyMessage());
     return 'port-busy';
   }
-  const child = spawn(process.execPath, [path.join(ROOT, 'server', 'server.js')], {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: true,
-  });
-  child.unref();
+  if (!runStartupTask()) {
+    const child = spawn(process.execPath, [path.join(ROOT, 'server', 'server.js')], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+    child.unref();
+  }
   if (await waitFor('dashboard', START_TIMEOUT_MS)) {
     clearError();
     return 'started';

@@ -152,14 +152,21 @@ Without it, the ticket shows as plain text.
 You normally never start it yourself. `hooks/start-server.js` runs whenever any Claude Code
 session starts or resumes, and on every prompt. It asks port 7777 who is there: the server
 answers on `/api/health` with its own name, so the hook tells the dashboard apart from any
-other program. If the dashboard already runs, nothing happens; if the port is free, it launches
-the server as a detached background process that outlives the hook. Open
-<http://127.0.0.1:7777>.
+other program. If the dashboard already runs, nothing happens; if the port is free, it starts
+the server. Open <http://127.0.0.1:7777>.
 
-The server still dies with the Claude Code session that launched it: the desktop app runs each
-session inside a Windows job object, which every process it starts stays in, detached or not,
-and closing a session (the app does that to idle ones) ends them all. The next prompt to any
-conversation starts it again.
+On Windows the server is started by the scheduled task **Claude Dashboard**, which
+`setup/apply.js` registers: at logon, and whenever the hook (or `npm start`) finds the port free
+and runs it. The desktop app runs each Claude Code session inside a Windows job object, which
+every process the session starts stays in, detached or not, and closing a session (the app does
+that to idle ones) ends them all; a process the Task Scheduler starts belongs to no session, so
+it outlives them. The task runs `node server/server.js` through `conhost.exe --headless`, so no
+console window opens, as the signed-in user (the PR poller needs that user's `gh` credentials),
+with no execution time limit (the Task Scheduler stops a task after 72 hours by default). It is
+in the Task Scheduler (`taskschd.msc`), Task Scheduler Library, **Claude Dashboard**. Without the
+task (another platform, or a setup that could not register it), the hook launches the server as a
+detached background process, which then dies with the session that launched it until the next
+prompt starts it again.
 
 The port is always the same, so the page can be bookmarked. If another program holds it, the
 server does not start, and the reason is written to `data/server-error.txt`; `npm start` prints
@@ -169,7 +176,7 @@ The hook cannot hurt the session or slow a prompt down:
 
 - It is declared `async`, so Claude Code does not wait for it.
 - It never fails: every error is swallowed and it always exits with code 0, in a fraction of a
-  second (up to three seconds the one time it waits for a server it just launched).
+  second (up to five seconds the one time it waits for a server it just launched).
 - If the server cannot start (port taken by another program, a crash), the session carries on
   normally. Only the board is unavailable, and the page shows the time of its last update in red.
 - The other hooks write the card files whether or not the server runs. Starting the server
@@ -201,7 +208,8 @@ the same value.
 
 All the code lives in this repository. Only two things live outside it, because Claude Code
 reads them from a fixed place: the `hooks` block of `~/.claude/settings.json` and one section of
-`~/.claude/CLAUDE.md`. To apply both (idempotent; leaves a `.bak` copy of each file):
+`~/.claude/CLAUDE.md`; on Windows, also the **Claude Dashboard** scheduled task (see The server).
+To apply them all (idempotent; leaves a `.bak` copy of each file):
 
 ```bash
 node setup/apply.js
@@ -225,11 +233,11 @@ Requirement: Node on the `PATH`. Hooks run `node` directly, with no shell.
 ```
 bin/        update-card.js (the agent's tool), ensure-server.js, stop-server.js, restart-server.js
 hooks/      one script per Claude Code event
-lib/        shared code: paths, state, cards, history, git, desktop app store, server probe, PR status
+lib/        shared code: paths, state, cards, history, git, desktop app store, server probe, PR status, startup task
 server/     server.js (HTTP), board.js (reconciliation and columns), forks.js (rewound sessions),
             archive-watcher.js (archive times), pr-poller.js (PR state)
 public/     the page: index.html, app.js, styles.css, favicon.svg
-setup/      settings.hooks.json, CLAUDE.md.section.md, apply.js, config.example.json
+setup/      settings.hooks.json, CLAUDE.md.section.md, apply.js, startup-task.ps1, config.example.json
 data/       conversation data (not in git)
 ```
 
