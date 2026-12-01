@@ -111,8 +111,7 @@ function toCard(id, state, card, userTitle, prStatuses) {
     title: userTitle || (card ? card.title : DEFAULT_TITLE),
     description: card ? card.description : DEFAULT_DESCRIPTION,
     prs: card ? card.prs : [],
-    ticket: card ? card.ticket : '',
-    ticketUrl: card ? ticketUrl(card.ticket) : '',
+    tickets: card ? card.tickets.map((key) => ({ key, url: ticketUrl(key) })) : [],
     prStatus: card ? pullRequestStatus(card.prs, prStatuses) : {},
     repo: state.repo || '',
     repoUrl: /^https:\/\//.test(state.repoUrl || '') ? state.repoUrl : '',
@@ -249,7 +248,7 @@ function getHistory() {
         at: entry.at,
         id: entry.id,
         title: stored.titles[entry.id] || (card && card.title) || entry.title || DEFAULT_TITLE,
-        ticket: (card && card.ticket) || '',
+        tickets: (card && card.tickets) || [],
       };
     });
 }

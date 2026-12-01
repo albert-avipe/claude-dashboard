@@ -44,7 +44,7 @@ Claude Code: conversations on claude.ai web or in the Chrome extension are out.
 | Worktree | Mechanical | Never | Worktree path or name |
 | Branch | Mechanical | When it changes | Branch name |
 | Pull request links | Claude | When it opens or finds one | List of URLs |
-| Ticket | Claude, once; optional | Never, once set: a conversation that later touches other tickets keeps the first | Ticket key, e.g. `PMP-2216` |
+| Tickets | Claude; optional | Added when the conversation starts working on another ticket; never removed | Up to 5 ticket keys, e.g. `PMP-2216` |
 | Last update | Mechanical | Every turn | Date and time |
 
 The text Claude writes on a card (title and description) is in the **user's configured Claude
@@ -65,7 +65,7 @@ number without +44 prefix"); for any other work, a prefix naming the kind of wor
 | Every Claude response | The status and the time are refreshed. The description and the pull requests only when they change. |
 | Session archived in Claude Code | The card moves to the **Archived** section, below the columns. |
 | Session deleted in Claude Code | The card disappears from the board. |
-| Conversation rewound in Claude Code, which continues it under a new session | The two cards become one, the new session's, keeping the old card's content (titles, description, ticket, notes, column) and the pull requests of both. |
+| Conversation rewound in Claude Code, which continues it under a new session | The two cards become one, the new session's, keeping the old card's content (titles, description, notes, column) and the pull requests and tickets of both. |
 
 There is no other way to close a card. When something is completely finished, the user
 archives the conversation in Claude; the four columns are all working columns.
@@ -126,7 +126,7 @@ Decisions:
 
 | Where | What is shown |
 | --- | --- |
-| On the card | Title, repository (a link to its web page, from its `origin` remote), branch, ticket when there is one (the key opens the ticket in Jira; a copy button beside it, shown on hover, copies the key). In the history, clicking a ticket key copies it. Border or background colour by status. Long names wrap onto several lines instead of being cut. |
+| On the card | Title, repository (a link to its web page, from its `origin` remote), branch, tickets when there are any, one after another (each key opens its ticket in Jira; a copy button just before it, shown while the pointer is over that ticket and taking its space even while hidden, copies the key). In the history, clicking a ticket key copies it. Border or background colour by status. Long names wrap onto several lines instead of being cut. |
 | On hover (tooltip) | Short description, worktree, time of the last update. Over the notes icon, the notes instead. |
 | On click | The session opens in the Claude desktop app. There is no popup with details. |
 | On the card, top-right corner | A notes icon, always visible: grey without notes, amber with them. It opens a popup with only the notes. |
@@ -172,8 +172,8 @@ user was working on and when.
   two conversations all show (10:10 A, 10:11 B, 10:12 A, 10:15 B), several prompts in a row to
   one conversation show once.
 - Entries are grouped by day (Today, Yesterday, Oct 7, Oct 6…) and sorted newest first. Each
-  shows its time, the conversation's title and, if any, its ticket, which copies to the
-  clipboard on click.
+  shows its time, the conversation's title and, if any, its tickets one after another, each of
+  which copies to the clipboard on click.
 
 ### 5.6 Pull request status
 

@@ -14,7 +14,7 @@ Three local pieces, no dependencies beyond Node:
 1. **One file per conversation** under `data/`, keyed by the Claude Code `session_id`:
    - `data/state/<id>.json`: status, repository, branch, worktree, the repository's web URL
      (from the `origin` remote) and timestamps. Only hooks write it.
-   - `data/cards/<id>.md`: title, description, pull requests and ticket. Only the agent writes it,
+   - `data/cards/<id>.md`: title, description, pull requests and tickets. Only the agent writes it,
      through `bin/update-card.js`.
    - `data/notes/<id>.md`: your own notes on the card. Only the server writes it, and no hook
      or agent ever reads it.
@@ -54,7 +54,7 @@ is archived or deleted on the board, and the recorded archive times are kept.
 A rewind in the app continues the same conversation under a new Claude Code session, so two
 cards would point at it. The app's session file says which session the conversation runs on
 now (`cliSessionId`), and the server folds the older card into that one (`server/forks.js`): it
-keeps the older card's title, description and ticket, adds every pull request, appends the
+keeps the older card's title and description, adds every pull request and ticket, appends the
 notes, and takes the older card's column position, edited title and history entries. The new
 session's agent writes its card thinking there is none, so only its pull requests are kept. The
 first prompt of the new session reaches the hooks before the app records the switch, so the
@@ -71,8 +71,9 @@ archived while the server was down). Sessions already archived when the watcher 
 their last activity instead. It refreshes itself every 2 seconds.
 
 Each card shows its title, repository (a link to its web page), branch and, when there is one,
-its ticket: the key opens the ticket in Jira (see `ticketUrl` below), and a copy button beside it,
-shown on hover, copies the key. Hovering the card shows
+its tickets, one after another: each key opens its ticket in Jira (see `ticketUrl` below), and a
+copy button just before it, shown while the pointer is over that ticket, copies the key. The
+button keeps its place while hidden, so showing it moves nothing on the line. Hovering the card shows
 the description, the worktree and the time of the last update. On a card:
 
 - **Clicking it** opens the session in the Claude desktop app, through
@@ -110,7 +111,7 @@ working on and when, to look back over the day. The prompt hook appends an entry
 entry for the same session as the one before it is skipped, so back-to-back prompts in one
 conversation show once, while switching between conversations shows every switch. The panel
 groups the last month by day (Today, Yesterday, Oct 7…), newest first, each entry with its time,
-the conversation's current title and its ticket, which copies on click. A conversation deleted
+the conversation's current title and its tickets, each of which copies on click. A conversation deleted
 since keeps the title it had at the time. Clicking anywhere outside the panel closes it (and only
 closes it: that click does not open a card).
 
@@ -145,7 +146,12 @@ The same file sets where a card's ticket key links to, with `{ticket}` standing 
 { "ticketUrl": "https://your-site.atlassian.net/browse/{ticket}" }
 ```
 
-Without it, the ticket shows as plain text.
+Without it, the tickets show as plain text.
+
+A card holds the tickets its conversation works on, at most five: the agent is told to pass the
+ticket it implements, fixes, analyses, triages or deploys, including the one in the title or branch
+of a pull request it reviews, and never tickets it only cites, finds or lists. `update-card.js`
+only ever adds tickets, and ignores any beyond the fifth.
 
 ## The server
 

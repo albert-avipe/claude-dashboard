@@ -5,15 +5,19 @@ the exact command to run. Not in plan mode, not inside subagents.
 
 - **Creating the card**: in the first response of a conversation, run
   `node "{{REPO}}/bin/update-card.js" <session_id> --title "<text>" --description "<text>"`,
-  adding `--pr <url>` for any pull request already involved and `--ticket <KEY-123>` if the
-  conversation is about a ticket.
+  adding `--pr <url>` for any pull request already involved and `--ticket <KEY-123>` for each
+  ticket the conversation works on (see Tickets).
 - **Afterwards**: run it again only when something on the card changes: `--description` when
   the conversation has moved on enough that the old one no longer fits, `--pr <url>` for every
-  pull request opened or found in the conversation, `--ticket <KEY-123>` if the card has no
-  ticket yet and the conversation turns out to be about one. Never pass `--title`: the title
+  pull request opened or found in the conversation, `--ticket <KEY-123>` for each ticket the
+  conversation starts working on that the card does not show yet. Never pass `--title`: the title
   belongs to the user, who edits it on the dashboard, and the script ignores it.
-- **Ticket**: optional, one per card, set once. If the conversation later works on other
-  tickets, leave it; the script keeps the first one anyway.
+- **Tickets**: the tickets the conversation works on, each with its own `--ticket` (the flag
+  repeats), at most 5 per card; only ever added. That is the ticket it implements, fixes,
+  analyses, triages or deploys, including the ticket in the title or branch of a pull request it
+  reviews. Not a ticket only mentioned as a reference or for context, and not tickets the
+  conversation finds, lists or searches for (asked for every ticket about some topic, the card
+  gets none of them). A conversation with no ticket has none.
 
 Rules for the content:
 - Title and description are written in the language the user has configured for Claude (the

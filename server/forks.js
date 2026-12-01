@@ -11,7 +11,7 @@ const fs = require('fs');
 const { BOARD_FILE, ARCHIVED_AT_FILE, HISTORY_FILE } = require('../lib/paths');
 const { atomicWrite, readJson, readText } = require('../lib/fsutil');
 const { listStateIds, readState, removeSession, notesFile } = require('../lib/state');
-const { readCard, writeCard } = require('../lib/card');
+const { readCard, writeCard, MAX_TICKETS } = require('../lib/card');
 const { storedCliSessionId } = require('../lib/desktop-sessions');
 
 // [{ current, older: [ids, oldest first] }] for every app conversation with more than one card
@@ -35,7 +35,7 @@ function findForks() {
   return forks;
 }
 
-// The oldest card's title and description, every pull request, and the first ticket set. The
+// The oldest card's title and description, and every pull request and ticket, oldest first. The
 // agent of the new session writes its card believing there is none, from its latest turn only.
 function mergeCards(current, older) {
   const cards = [...older, current].map(readCard).filter(Boolean);
@@ -43,7 +43,7 @@ function mergeCards(current, older) {
   writeCard(current, {
     ...cards[0],
     prs: [...new Set(cards.flatMap((card) => card.prs))],
-    ticket: (cards.find((card) => card.ticket) || {}).ticket || '',
+    tickets: [...new Set(cards.flatMap((card) => card.tickets))].slice(0, MAX_TICKETS),
     updatedAt: Math.max(...cards.map((card) => card.updatedAt)),
   });
 }

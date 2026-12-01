@@ -245,36 +245,46 @@ function updateCard(el, card, isArchived) {
   updateCardTicket(el.querySelector('.card-ticket'), card);
 }
 
-// On a card the ticket key opens the ticket (when data/config.json has a ticketUrl pattern) and
-// a copy button beside it, shown on hover, copies the key.
+// On a card each ticket key opens its ticket (when data/config.json has a ticketUrl pattern),
+// and a copy button just before it, shown while the pointer is over that ticket, copies the key.
+// The button keeps its space while hidden, so showing it moves nothing on the line.
 function cardTicket() {
   const line = document.createElement('div');
   line.className = 'card-meta card-ticket';
-  const link = document.createElement('a');
-  link.className = 'ticket-link';
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  link.draggable = false;
-  link.addEventListener('click', (event) => event.stopPropagation());
+  return line;
+}
+
+function ticketItem(ticket) {
+  const item = document.createElement('span');
+  item.className = 'ticket-item';
   const copy = document.createElement('button');
-  copy.className = 'card-action ticket-copy-button';
+  copy.className = 'ticket-copy-button';
   copy.type = 'button';
-  copy.title = 'Copy ticket number';
+  copy.title = `Copy ${ticket.key}`;
   copy.innerHTML = COPY_ICON_SVG;
   copy.addEventListener('click', async (event) => {
     event.stopPropagation();
-    const key = line.dataset.ticket;
-    if (!key) return;
-    const copied = await copyText(key);
+    const copied = await copyText(ticket.key);
     copy.classList.add(copied ? 'copied' : 'copy-failed');
     copy.title = copied ? 'Copied' : 'Copy failed';
     setTimeout(() => {
       copy.classList.remove('copied', 'copy-failed');
-      copy.title = 'Copy ticket number';
+      copy.title = `Copy ${ticket.key}`;
     }, 1200);
   });
-  line.append(link, copy);
-  return line;
+  const link = document.createElement('a');
+  link.className = 'ticket-link';
+  link.textContent = ticket.key;
+  link.draggable = false;
+  link.addEventListener('click', (event) => event.stopPropagation());
+  if (ticket.url) {
+    link.href = ticket.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.title = `Open ${ticket.key}`;
+  }
+  item.append(copy, link);
+  return item;
 }
 
 const COPY_ICON_SVG =
@@ -284,20 +294,13 @@ const COPY_ICON_SVG =
   '</svg>';
 
 function updateCardTicket(line, card) {
-  line.hidden = !card.ticket;
-  const signature = `${card.ticket}\n${card.ticketUrl}`;
+  line.hidden = card.tickets.length === 0;
+  const signature = JSON.stringify(card.tickets);
   if (line.dataset.signature === signature) return;
   line.dataset.signature = signature;
-  line.dataset.ticket = card.ticket;
-  const link = line.querySelector('.ticket-link');
-  link.textContent = card.ticket;
-  if (card.ticketUrl) {
-    link.href = card.ticketUrl;
-    link.title = `Open ${card.ticket}`;
-  } else {
-    link.removeAttribute('href');
-    link.removeAttribute('title');
-  }
+  line.replaceChildren(
+    ...card.tickets.flatMap((ticket, i) => (i === 0 ? [ticketItem(ticket)] : [', ', ticketItem(ticket)])),
+  );
 }
 
 // The Clipboard API can be refused (some embedded browsers deny the permission); the older
@@ -524,7 +527,7 @@ function applyFilters() {
   let total = 0;
   for (const el of cardEls.values()) {
     const card = el._data;
-    const haystack = normalizeText([card.title, card.description, card.repo, card.branch, card.ticket].join('\n'));
+    const haystack = normalizeText([card.title, card.description, card.repo, card.branch, ...card.tickets.map((ticket) => ticket.key)].join('\n'));
     const hit = terms.every((term) => haystack.includes(term));
     el.classList.toggle('filter-miss', active && !hit);
     if (el._archived) continue;
@@ -904,11 +907,18 @@ async function refreshHistory() {
           title.className = 'history-title';
           title.textContent = entry.title;
           row.append(time, title);
-          if (entry.ticket) {
-            const ticket = ticketButton();
-            ticket.dataset.ticket = entry.ticket;
-            ticket.textContent = entry.ticket;
-            row.append(ticket);
+          if (entry.tickets.length) {
+            const tickets = document.createElement('span');
+            tickets.className = 'history-tickets';
+            tickets.append(
+              ...entry.tickets.flatMap((key, i) => {
+                const ticket = ticketButton();
+                ticket.dataset.ticket = key;
+                ticket.textContent = key;
+                return i === 0 ? [ticket] : [', ', ticket];
+              }),
+            );
+            row.append(tickets);
           }
           return row;
         }),
