@@ -18,8 +18,12 @@ the exact command to run. Not in plan mode, not inside subagents.
 Rules for the content:
 - Title and description are written in the language the user has configured for Claude (the
   `language` setting; English when none is set). This overrides any rule that artifacts must
-  be written in English. Title: a short plain-text name for the conversation. Description:
-  one short sentence, a bit longer than the title.
+  be written in English. Title: what the conversation is about in a few words, never only a
+  ticket key or pull request number: the card shows both in fields of their own, so "Triage PR
+  1234" or "Plan PMP-4321" says nothing. Implementing a ticket: just what it delivers ("FCA phone
+  number without +44 prefix"). Anything else: a prefix naming the kind of work, then what
+  ("Bugfix: self-referenced firms regression", "Triage: BRS intermediary and firm import").
+  Description: one short sentence, a bit longer than the title.
 - The status (Processing, Ready, Waiting, Background task) is set by hooks. Never write it.
 - A Stop hook blocks the end of a response once if the card does not exist yet. If that
   happens, do exactly what its message says, then stop.

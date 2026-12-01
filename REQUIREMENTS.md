@@ -51,6 +51,12 @@ The text Claude writes on a card (title and description) is in the **user's conf
 language**. There is no long explanation: the card says what the conversation is, and the
 conversation itself, one click away, says the rest.
 
+The title says what the conversation is about, never only a ticket key or pull request number,
+which the card already shows in fields of their own: a title such as "Triage PR 1234" or "Plan
+PMP-4321" adds nothing. For implementing a ticket it is just what the ticket delivers ("FCA phone
+number without +44 prefix"); for any other work, a prefix naming the kind of work and then what
+("Bugfix: self-referenced firms regression", "Triage: BRS intermediary and firm import").
+
 ## 3. Card lifecycle
 
 | Event | Effect on the board |
