@@ -3,13 +3,7 @@ const { cardExists, cardInstruction } = require('../lib/card-command');
 const { readHookInput, run } = require('../lib/hook-input');
 const { ensureState, writeState } = require('../lib/state');
 const { gitInfo } = require('../lib/git-info');
-
-const FINISHED = new Set(['completed', 'complete', 'done', 'failed', 'cancelled', 'canceled', 'killed', 'stopped', 'exited', 'error']);
-
-function hasBackgroundTasks(input) {
-  const tasks = Array.isArray(input.background_tasks) ? input.background_tasks : [];
-  return tasks.some((t) => !FINISHED.has(String(t && t.status).toLowerCase()));
-}
+const { hasBackgroundWork } = require('../lib/background-tasks');
 
 run(() => {
   const input = readHookInput();
@@ -27,7 +21,16 @@ run(() => {
   const info = gitInfo(input.cwd || state.cwd || '');
   const now = Date.now();
   writeState(id, {
-    status: hasBackgroundTasks(input) ? 'background' : 'ready',
+    status: hasBackgroundWork(input.background_tasks) ? 'background' : 'ready',
+    // What Claude Code reported as in-flight background work at this stop, as it reported it.
+    backgroundTasks: (Array.isArray(input.background_tasks) ? input.background_tasks : []).map((t) => ({
+      type: t && t.type,
+      status: t && t.status,
+      description: String((t && t.description) || '').slice(0, 200),
+      ...(t && t.server ? { server: t.server } : {}),
+      ...(t && t.tool ? { tool: t.tool } : {}),
+      ...(t && t.name ? { name: t.name } : {}),
+    })),
     statusAt: now,
     attentionAt: now,
     updatedAt: now,

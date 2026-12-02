@@ -107,6 +107,8 @@ Decisions:
 - *Waiting* covers both questions and permission prompts. They are not told apart.
 - *Background task* need not be 100% exact. If a background task ends and nobody notices, the
   status corrects itself on the next turn.
+- The watch Claude Code arms on an Artifact it publishes (new versions and comments, for as long
+  as the session lives) is not background work: on its own it leaves the card *Ready*.
 - When a session ends (the app closes, the session dies), the card goes to *Ready*. There is no
   timeout: a card can stay in *Processing* until another event arrives.
 - **Archived cards have no status**: no colour and no value.

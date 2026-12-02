@@ -30,7 +30,7 @@ Three local pieces, no dependencies beyond Node:
    | `UserPromptSubmit` | `hooks/start-server.js` | Starts the server if it is not running (in the background, the prompt does not wait) |
    | `PreToolUse` (`AskUserQuestion`), `PermissionRequest`, `Notification` (`permission_prompt`) | `hooks/waiting.js` | Sets *Waiting* |
    | `PostToolUse`, `PostToolUseFailure` | `hooks/resume.js` | Back to *Processing* if it was *Waiting* |
-   | `Stop` | `hooks/stop.js` | Sets *Ready* or *Background task*; if the card does not exist yet, blocks the stop once and asks the agent to create it |
+   | `Stop` | `hooks/stop.js` | Sets *Ready* or *Background task* (the watch Claude Code arms on a published Artifact does not count), keeping the background tasks it was told about in the state file; if the card does not exist yet, blocks the stop once and asks the agent to create it |
    | `SessionEnd` | `hooks/session-end.js` | Sets *Ready* |
 
    Subagents never touch the board. In plan mode the card is not requested.
@@ -239,7 +239,7 @@ Requirement: Node on the `PATH`. Hooks run `node` directly, with no shell.
 ```
 bin/        update-card.js (the agent's tool), ensure-server.js, stop-server.js, restart-server.js
 hooks/      one script per Claude Code event
-lib/        shared code: paths, state, cards, history, git, desktop app store, server probe, PR status, startup task
+lib/        shared code: paths, state, cards, history, git, desktop app store, server probe, PR status, startup task, background tasks
 server/     server.js (HTTP), board.js (reconciliation and columns), forks.js (rewound sessions),
             archive-watcher.js (archive times), pr-poller.js (PR state)
 public/     the page: index.html, app.js, styles.css, favicon.svg
