@@ -57,17 +57,22 @@ function mergeNotes(current, older) {
   atomicWrite(notesFile(current), parts.join('\n\n'));
 }
 
-// The current card takes the place of the oldest one placed in a column, the user's title of the
+// The current card takes the place of the oldest one placed in a column or a group, the user's title of the
 // newest older card that has one, and the latest dismissal of the highlight.
 function mergeBoard(current, older) {
   const board = readJson(BOARD_FILE);
   if (!board || typeof board !== 'object') return;
   const columns = board.columns && typeof board.columns === 'object' ? board.columns : {};
-  const placed = older.find((id) => Object.values(columns).some((ids) => Array.isArray(ids) && ids.includes(id)));
+  const groups = board.groups && typeof board.groups === 'object' ? board.groups : {};
+  // Every list that places a card: the columns and the groups' cards.
+  const lists = [...Object.values(columns), ...Object.values(groups).map((group) => group && group.cards)].filter(
+    Array.isArray,
+  );
+  const placed = older.find((id) => lists.some((ids) => ids.includes(id)));
   if (placed) {
-    for (const [key, ids] of Object.entries(columns)) {
-      if (!Array.isArray(ids)) continue;
-      columns[key] = ids.filter((id) => id !== current).map((id) => (id === placed ? current : id));
+    for (const ids of lists) {
+      const next = ids.filter((id) => id !== current).map((id) => (id === placed ? current : id));
+      ids.splice(0, ids.length, ...next);
     }
   }
   const titles = board.titles && typeof board.titles === 'object' ? board.titles : {};
@@ -76,7 +81,7 @@ function mergeBoard(current, older) {
   const seen = board.seen && typeof board.seen === 'object' ? board.seen : {};
   const lastSeen = Math.max(0, ...[...older, current].map((id) => seen[id] || 0));
   if (lastSeen) seen[current] = lastSeen;
-  atomicWrite(BOARD_FILE, JSON.stringify({ ...board, columns, titles, seen }, null, 2));
+  atomicWrite(BOARD_FILE, JSON.stringify({ ...board, columns, groups, titles, seen }, null, 2));
 }
 
 function mergeArchivedAt(current, older) {

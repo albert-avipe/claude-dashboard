@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { ROOT, PORT } = require('../lib/paths');
-const { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, markUnseen, getNotes, getHistory } = require('./board');
+const { buildBoard, saveColumns, saveGroupName, saveTitle, saveNotes, markSeen, markUnseen, getNotes, getHistory } = require('./board');
 const { APP_ID } = require('../lib/server-probe');
 const { startPullRequestPoller, refreshPullRequest } = require('./pr-poller');
 const { startArchiveWatcher } = require('./archive-watcher');
@@ -95,7 +95,8 @@ async function handle(req, res) {
   }
 
   const writes = {
-    '/api/board': (payload) => saveColumns(payload.columns),
+    '/api/board': (payload) => saveColumns(payload.columns, payload.groups),
+    '/api/group-name': (payload) => saveGroupName(payload.id, payload.name),
     '/api/title': (payload) => saveTitle(payload.id, payload.title),
     '/api/notes': (payload) => saveNotes(payload.id, payload.notes),
     '/api/seen': (payload) => markSeen(payload.id),

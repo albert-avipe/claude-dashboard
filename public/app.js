@@ -20,8 +20,13 @@ const notesModal = document.getElementById('notes-modal');
 const syncEl = document.getElementById('sync');
 
 const cardEls = new Map();
+const groupEls = new Map();
 const containers = new Map();
+// What is being dragged: { kind: 'card' | 'group', el, from: the group a card left, if any }.
 let dragging = null;
+// The card under the pointer that a dropped card would be grouped with.
+let mergeTarget = null;
+let dropped = false;
 
 function buildColumns() {
   for (const [key, label] of COLUMNS) {
@@ -39,7 +44,10 @@ function buildColumns() {
     boardEl.append(section);
     containers.set(key, { cards, count });
     cards.addEventListener('dragover', onDragOver);
-    cards.addEventListener('drop', (event) => event.preventDefault());
+    cards.addEventListener('drop', (event) => {
+      event.preventDefault();
+      if (dragging) dropped = true;
+    });
   }
   const legend = document.getElementById('legend');
   for (const [label, color] of Object.values(STATUSES)) {
@@ -50,15 +58,180 @@ function buildColumns() {
   }
 }
 
+function insertByY(container, y) {
+  const after = [...container.children].find((el) => {
+    if (el === dragging.el) return false;
+    const box = el.getBoundingClientRect();
+    return y < box.top + box.height / 2;
+  });
+  container.insertBefore(dragging.el, after || null);
+}
+
+function setMergeTarget(card) {
+  if (mergeTarget === card) return;
+  if (mergeTarget) mergeTarget.classList.remove('merge-target');
+  mergeTarget = card;
+  if (card) card.classList.add('merge-target');
+}
+
+// A card dropped on the middle of another card is grouped with it; near a card's top or bottom
+// edge, or between cards and groups, it only moves. Over a group's header it moves next to the
+// group, out of it. A group moves as a whole, among the column's cards and groups, never into one.
 function onDragOver(event) {
   if (!dragging) return;
   event.preventDefault();
-  const container = event.currentTarget;
-  const after = [...container.querySelectorAll('.card:not(.dragging)')].find((el) => {
-    const box = el.getBoundingClientRect();
-    return event.clientY < box.top + box.height / 2;
+  const column = event.currentTarget;
+  if (dragging.kind === 'group') {
+    insertByY(column, event.clientY);
+    return;
+  }
+  const card = event.target.closest('.card');
+  if (card === dragging.el) return;
+  if (card) {
+    const box = card.getBoundingClientRect();
+    const at = (event.clientY - box.top) / box.height;
+    if (at > 0.25 && at < 0.75) {
+      setMergeTarget(card);
+      return;
+    }
+    setMergeTarget(null);
+    card.parentElement.insertBefore(dragging.el, at < 0.5 ? card : card.nextSibling);
+    return;
+  }
+  setMergeTarget(null);
+  const groupCards = event.target.closest('.group-cards');
+  const group = event.target.closest('.group');
+  if (groupCards) insertByY(groupCards, event.clientY);
+  else if (group) {
+    const box = group.getBoundingClientRect();
+    column.insertBefore(dragging.el, event.clientY < box.top + box.height / 2 ? group : group.nextSibling);
+  } else insertByY(column, event.clientY);
+}
+
+function startDrag(event, kind, el) {
+  dragging = { kind, el, from: kind === 'card' ? el.closest('.group') : null };
+  dropped = false;
+  hideTip();
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', el.dataset.id);
+  requestAnimationFrame(() => el.classList.add('dragging'));
+}
+
+function finishDrag() {
+  const { kind, el, from } = dragging;
+  el.classList.remove('dragging');
+  if (kind === 'card' && dropped && mergeTarget) groupWith(mergeTarget, el);
+  setMergeTarget(null);
+  dragging = null;
+  dropped = false;
+  // A group the card left with a single card in it is no longer a group.
+  if (from) dissolveIfSmall(from);
+  updateCounts();
+  saveColumns();
+}
+
+// The card joins the target's group, after the target; a target in no group starts one, in its place.
+function groupWith(target, card) {
+  if (target.closest('.group')) {
+    target.after(card);
+    return;
+  }
+  const group = createGroup();
+  group.dataset.id = `group-${crypto.randomUUID()}`;
+  setGroupName(group, 'Group');
+  groupEls.set(group.dataset.id, group);
+  target.replaceWith(group);
+  group.querySelector('.group-cards').append(target, card);
+}
+
+function dissolveIfSmall(group) {
+  const cards = [...group.querySelector('.group-cards').children];
+  if (cards.length > 1) return;
+  if (group.isConnected) group.replaceWith(...cards);
+  groupEls.delete(group.dataset.id);
+}
+
+// A group of cards the user made on the board. Dragged from its header or its margins it moves as
+// a whole; a card inside it is dragged on its own.
+function createGroup() {
+  const el = document.createElement('div');
+  el.className = 'group';
+  el.draggable = true;
+  const header = document.createElement('div');
+  header.className = 'group-header';
+  const name = document.createElement('span');
+  name.className = 'group-name';
+  const edit = document.createElement('button');
+  edit.className = 'group-edit';
+  edit.type = 'button';
+  edit.title = 'Rename group';
+  edit.textContent = '✎';
+  edit.addEventListener('click', (event) => {
+    event.stopPropagation();
+    startGroupNameEdit(el);
   });
-  container.insertBefore(dragging, after || null);
+  header.append(name, edit);
+  const cards = document.createElement('div');
+  cards.className = 'group-cards';
+  el.append(header, cards);
+  el.addEventListener('dragstart', (event) => {
+    if (event.target === el) startDrag(event, 'group', el);
+  });
+  el.addEventListener('dragend', () => {
+    if (dragging && dragging.el === el) finishDrag();
+  });
+  return el;
+}
+
+function setGroupName(el, name) {
+  el._name = name;
+  el.querySelector('.group-name').textContent = name;
+}
+
+// Enter or clicking away saves, Escape cancels, an empty name gives back the default one.
+function startGroupNameEdit(el) {
+  if (el._editing) return;
+  el._editing = true;
+  el.draggable = false;
+  const nameEl = el.querySelector('.group-name');
+  const input = document.createElement('input');
+  input.className = 'group-name-input';
+  input.value = el._name;
+  input.maxLength = 80;
+  nameEl.replaceWith(input);
+
+  let finished = false;
+  const finish = async (save) => {
+    if (finished) return;
+    finished = true;
+    const value = input.value.trim();
+    if (save && value !== el._name) {
+      await writeThenRefresh(() =>
+        fetch('/api/group-name', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: el.dataset.id, name: value }),
+        }),
+      );
+    }
+    input.replaceWith(nameEl);
+    setGroupName(el, save ? value || 'Group' : el._name);
+    el._editing = false;
+    el.draggable = true;
+  };
+  for (const type of ['click', 'mousedown', 'dblclick']) {
+    input.addEventListener(type, (event) => event.stopPropagation());
+  }
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') finish(true);
+    else if (event.key === 'Escape') {
+      event.stopPropagation();
+      finish(false);
+    }
+  });
+  input.addEventListener('blur', () => finish(true));
+  input.focus();
+  input.select();
 }
 
 function titleSpan(text) {
@@ -206,18 +379,9 @@ function createCard(isArchived) {
     if (!el._editing && el._data.appLink) window.location.href = el._data.appLink;
   });
   if (!isArchived) {
-    el.addEventListener('dragstart', (event) => {
-      dragging = el;
-      hideTip();
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', el.dataset.id);
-      requestAnimationFrame(() => el.classList.add('dragging'));
-    });
+    el.addEventListener('dragstart', (event) => startDrag(event, 'card', el));
     el.addEventListener('dragend', () => {
-      el.classList.remove('dragging');
-      dragging = null;
-      updateCounts();
-      saveColumns();
+      if (dragging && dragging.el === el) finishDrag();
     });
   }
   return el;
@@ -227,7 +391,7 @@ function updateCard(el, card, isArchived) {
   el._data = card;
   el.dataset.id = card.id;
   const status = isArchived ? 'none' : card.status || 'none';
-  el.className = `card status-${status}${card.pending ? ' pending' : ''}${el === dragging ? ' dragging' : ''}${el._editing ? ' editing' : ''}${card.attention ? ' attention' : ''}`;
+  el.className = `card status-${status}${card.pending ? ' pending' : ''}${dragging && dragging.el === el ? ' dragging' : ''}${el._editing ? ' editing' : ''}${card.attention ? ' attention' : ''}`;
   el.classList.toggle('openable', Boolean(card.appLink));
   const [title, repo, branch] = el.children;
   const notes = el.querySelector('.card-notes-button');
@@ -491,14 +655,14 @@ function hideTip() {
 function updateCounts() {
   for (const [key] of COLUMNS) {
     const { cards, count } = containers.get(key);
-    count.textContent = String(cards.children.length);
+    count.textContent = String(cards.querySelectorAll('.card').length);
   }
 }
 
 function placeInOrder(container, ids) {
   let previous = null;
   for (const id of ids) {
-    const el = cardEls.get(id);
+    const el = cardEls.get(id) || groupEls.get(id);
     if (!el) continue;
     const expected = previous ? previous.nextSibling : container.firstChild;
     if (el !== expected) container.insertBefore(el, expected);
@@ -634,7 +798,24 @@ function render(data) {
   }
 
   if (!dragging) {
+    const groups = data.groups || {};
+    for (const [id, group] of Object.entries(groups)) {
+      let el = groupEls.get(id);
+      if (!el) {
+        el = createGroup();
+        el.dataset.id = id;
+        groupEls.set(id, el);
+      }
+      if (!el._editing) setGroupName(el, group.name);
+      placeInOrder(el.querySelector('.group-cards'), group.cards);
+    }
     for (const [key] of COLUMNS) placeInOrder(containers.get(key).cards, data.columns[key] || []);
+    for (const [id, el] of groupEls) {
+      if (!groups[id]) {
+        el.remove();
+        groupEls.delete(id);
+      }
+    }
   }
   renderArchivedGroups(data.archived);
   updateCounts();
@@ -644,14 +825,21 @@ function render(data) {
 
 async function saveColumns() {
   const columns = {};
+  const groups = {};
   for (const [key] of COLUMNS) {
-    columns[key] = [...containers.get(key).cards.children].map((el) => el.dataset.id);
+    columns[key] = [...containers.get(key).cards.children].map((el) => {
+      if (el.classList.contains('group')) {
+        const cards = [...el.querySelector('.group-cards').children].map((card) => card.dataset.id);
+        groups[el.dataset.id] = { name: el._name, cards };
+      }
+      return el.dataset.id;
+    });
   }
   await writeThenRefresh(() =>
     fetch('/api/board', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ columns }),
+      body: JSON.stringify({ columns, groups }),
     }),
   );
 }

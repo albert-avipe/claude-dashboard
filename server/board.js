@@ -14,11 +14,16 @@ const COLUMN_KEYS = ['todo', 'working', 'onhold', 'pendingapproval'];
 const MAX_TITLE = 200;
 const MAX_NOTES = 200 * 1024;
 const DEFAULT_TITLE = 'New conversation';
+const DEFAULT_GROUP_NAME = 'Group';
+const MAX_GROUP_NAME = 80;
+const GROUP_ID = /^group-[A-Za-z0-9_-]{1,64}$/;
 const DEFAULT_DESCRIPTION =
   'The agent is still processing the first prompt. The card will update when it finishes.';
 
-// board.json holds everything the user decides or does: column placement, edited titles and
-// when they last dismissed each card's highlight ("seen").
+// board.json holds everything the user decides or does: column placement, groups, edited titles
+// and when they last dismissed each card's highlight ("seen"). A column lists card ids and group
+// ids; a group, under "groups", has a name and the ids of its cards, in order. Groups are the
+// user's alone: no hook or agent reads them.
 function readBoardFile() {
   const stored = readJson(BOARD_FILE) || {};
   const columns = {};
@@ -38,7 +43,46 @@ function readBoardFile() {
       if (validId(id) && typeof at === 'number') seen[id] = at;
     }
   }
-  return { columns, titles, seen };
+  const groups = {};
+  if (stored.groups && typeof stored.groups === 'object') {
+    for (const [id, group] of Object.entries(stored.groups)) {
+      if (!GROUP_ID.test(id) || !group || !Array.isArray(group.cards)) continue;
+      groups[id] = {
+        name: cleanGroupName(group.name) || DEFAULT_GROUP_NAME,
+        cards: group.cards.filter((cardId) => typeof cardId === 'string'),
+      };
+    }
+  }
+  return { columns, groups, titles, seen };
+}
+
+function cleanGroupName(name) {
+  return typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, MAX_GROUP_NAME) : '';
+}
+
+// The groups and columns of a board, each card in one place only: a group's cards first, then the
+// columns. A group left with none of the kept cards goes, and so does a second mention of anything.
+// A group no column holds goes to the end of To do.
+function placeBoard(columnsIn, groupsIn, keep) {
+  const placedCards = new Set();
+  const groups = {};
+  for (const [id, group] of Object.entries(groupsIn)) {
+    const cards = group.cards.filter((cardId) => keep(cardId) && !placedCards.has(cardId) && placedCards.add(cardId));
+    if (cards.length) groups[id] = { name: group.name, cards };
+  }
+  const placedGroups = new Set();
+  const columns = {};
+  for (const key of COLUMN_KEYS) {
+    columns[key] = (columnsIn[key] || []).filter((id) =>
+      groups[id]
+        ? !placedGroups.has(id) && placedGroups.add(id)
+        : keep(id) && !placedCards.has(id) && placedCards.add(id),
+    );
+  }
+  for (const id of Object.keys(groups)) {
+    if (!placedGroups.has(id)) columns.todo.push(id);
+  }
+  return { columns, groups, placedCards };
 }
 
 // A card needs attention when Claude handed the turn back (Ready or Waiting) after the user
@@ -153,18 +197,17 @@ function buildBoard() {
   }
   archived.sort((a, b) => b.archivedAt - a.archivedAt);
 
-  // Archived ids keep their stored column so an unarchived session returns to where it was.
-  const normalized = { columns: {}, titles: {}, seen: {} };
-  const placed = new Set();
-  for (const key of COLUMN_KEYS) {
-    normalized.columns[key] = stored.columns[key].filter(
-      (id) => known.has(id) && !placed.has(id) && placed.add(id),
-    );
-  }
+  // Archived ids keep their stored column and group so an unarchived session returns to where it was.
+  const { columns: placedColumns, groups: placedGroups, placedCards } = placeBoard(
+    stored.columns,
+    stored.groups,
+    (id) => known.has(id),
+  );
+  const normalized = { columns: placedColumns, groups: placedGroups, titles: {}, seen: {} };
   for (const card of live) {
-    if (!placed.has(card.id)) {
+    if (!placedCards.has(card.id)) {
       normalized.columns.todo.push(card.id);
-      placed.add(card.id);
+      placedCards.add(card.id);
     }
   }
   for (const [id, title] of Object.entries(stored.titles)) {
@@ -175,35 +218,67 @@ function buildBoard() {
   }
   if (JSON.stringify(normalized) !== JSON.stringify(stored)) writeBoardFile(normalized);
 
-  const archivedCardIds = new Set(archived.map((card) => card.id));
+  // The page sees only the cards in the columns: a group shows while it holds one of them.
+  const liveIds = new Set(live.map((card) => card.id));
+  const groups = {};
+  for (const [id, group] of Object.entries(normalized.groups)) {
+    const cards = group.cards.filter((cardId) => liveIds.has(cardId));
+    if (cards.length) groups[id] = { name: group.name, cards };
+  }
   const columns = {};
   for (const key of COLUMN_KEYS) {
-    columns[key] = normalized.columns[key].filter((id) => !archivedCardIds.has(id));
+    columns[key] = normalized.columns[key].filter((id) => (groups[id] ? true : liveIds.has(id)));
   }
-  return { cards: live, archived, columns };
+  return { cards: live, archived, columns, groups };
 }
 
-function saveColumns(posted) {
+// The page posts the columns and groups as it shows them, archived cards left out. Those keep the
+// group, or else the column, they had.
+function saveColumns(posted, postedGroups) {
   if (!posted || typeof posted !== 'object') throw new Error('columns must be an object');
   const known = new Set(listStateIds());
   const archivedIds = archivedSet();
   const stored = readBoardFile();
-  const columns = {};
-  const placed = new Set();
-  for (const key of COLUMN_KEYS) {
-    const ids = posted[key];
-    if (!Array.isArray(ids)) throw new Error(`column ${key} must be an array`);
-    columns[key] = ids.filter((id) => validId(id) && known.has(id) && !placed.has(id) && placed.add(id));
+  const groupsIn = {};
+  for (const [id, group] of Object.entries(postedGroups && typeof postedGroups === 'object' ? postedGroups : {})) {
+    if (!GROUP_ID.test(id) || !group || !Array.isArray(group.cards)) continue;
+    const name = cleanGroupName(group.name) || (stored.groups[id] && stored.groups[id].name) || DEFAULT_GROUP_NAME;
+    groupsIn[id] = { name, cards: group.cards.filter((cardId) => validId(cardId)) };
   }
+  const columnsIn = {};
   for (const key of COLUMN_KEYS) {
-    for (const id of stored.columns[key]) {
-      if (known.has(id) && !placed.has(id) && isArchived(readState(id), archivedIds)) {
-        columns[key].push(id);
-        placed.add(id);
+    if (!Array.isArray(posted[key])) throw new Error(`column ${key} must be an array`);
+    columnsIn[key] = posted[key].filter((id) => typeof id === 'string');
+  }
+  const { columns, groups, placedCards } = placeBoard(columnsIn, groupsIn, (id) => known.has(id));
+
+  const isArchivedId = (id) => known.has(id) && !placedCards.has(id) && isArchived(readState(id), archivedIds);
+  for (const [id, group] of Object.entries(stored.groups)) {
+    for (const cardId of group.cards.filter(isArchivedId)) {
+      placedCards.add(cardId);
+      if (groups[id]) groups[id].cards.push(cardId);
+      else {
+        const key = COLUMN_KEYS.find((k) => stored.columns[k].includes(id)) || 'todo';
+        columns[key].push(cardId);
       }
     }
   }
-  writeBoardFile({ columns, titles: stored.titles, seen: stored.seen });
+  for (const key of COLUMN_KEYS) {
+    for (const id of stored.columns[key].filter(isArchivedId)) {
+      columns[key].push(id);
+      placedCards.add(id);
+    }
+  }
+  writeBoardFile({ columns, groups, titles: stored.titles, seen: stored.seen });
+}
+
+// An empty name gives the group its default name back.
+function saveGroupName(id, name) {
+  const stored = readBoardFile();
+  if (!GROUP_ID.test(id) || !stored.groups[id]) throw new Error('unknown group');
+  if (typeof name !== 'string') throw new Error('name must be a string');
+  stored.groups[id].name = cleanGroupName(name) || DEFAULT_GROUP_NAME;
+  writeBoardFile(stored);
 }
 
 // An empty title removes the user's title and shows the one the agent wrote.
@@ -275,4 +350,4 @@ function markUnseen(id) {
   writeBoardFile(stored);
 }
 
-module.exports = { buildBoard, saveColumns, saveTitle, saveNotes, markSeen, markUnseen, getNotes, getHistory, COLUMN_KEYS };
+module.exports = { buildBoard, saveColumns, saveGroupName, saveTitle, saveNotes, markSeen, markUnseen, getNotes, getHistory, COLUMN_KEYS };

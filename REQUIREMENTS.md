@@ -136,9 +136,15 @@ Decisions:
 
 ### 5.3 User interaction
 
-- Three interactions are saved, and only these three:
+- These interactions are saved, and only these:
   - **Dragging** a card: from one column to another, or to another position in the same
     column. The order inside each column is manual.
+  - **Grouping** cards: a card dropped on another card forms a group with it, headed by a name
+    the user can edit ("Group" by default). A card dropped on a card of a group joins that group.
+    A group is dragged from its header or its margins and moves as a whole, to another column
+    or position; a card inside it is dragged on its own, to another place in the group or out
+    of it. A group left with one card stops being a group. Groups never nest, and they are the
+    user's alone: no hook or agent sees them.
   - **Editing a card's title.** The agent writes the title once, when it creates the card, and
     never touches it again; from then on only the user changes it, from the board. Clearing
     the title restores the one the agent wrote.
@@ -149,7 +155,8 @@ Decisions:
   like the Claude app's sidebar: one group per day for the last week (Today, Yesterday, Oct 5…)
   and the rest under Older. Their title can
   still be edited.
-- Column, position, edited titles and notes persist across page reloads.
+- Column, position, groups, edited titles and notes persist across page reloads. A card whose
+  session is archived keeps its group and goes back to it if the session is unarchived.
 - A card in *Ready* or *Waiting* is highlighted when its status changed after the user last
   dismissed it. Only a button on the highlighted card dismisses it; opening, dragging or
   renaming the card does not. The same button can highlight a card in *Ready* or *Waiting*

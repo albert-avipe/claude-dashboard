@@ -18,9 +18,9 @@ Three local pieces, no dependencies beyond Node:
      through `bin/update-card.js`.
    - `data/notes/<id>.md`: your own notes on the card. Only the server writes it, and no hook
      or agent ever reads it.
-   - `data/board.json`: what you decide or do on the board: which column each card is in, the
-     titles you edited, and when you last dismissed each card's highlight. Only the server
-     writes it.
+   - `data/board.json`: what you decide or do on the board: which column each card is in, your
+     groups of cards, the titles you edited, and when you last dismissed each card's highlight.
+     Only the server writes it.
 2. **Claude Code hooks** that keep the mechanical part up to date without spending tokens:
 
    | Event | Script | What it does |
@@ -80,7 +80,15 @@ the description, the worktree and the time of the last update. On a card:
   `claude://claude.ai/epitaxy/<app session id>`, a protocol the app registers; the browser
   asks once whether to open the app. The app session id is the `hostSessionId` the prompt hook
   stores, so a card without it does not open.
-- **Dragging it** moves it to another column or position.
+- **Dragging it** moves it to another column or position. Dropped on the middle of another
+  card (which shows a dashed outline), it forms a group with that card instead, or joins that
+  card's group; dropped near a card's top or bottom edge, it only moves.
+- **Groups** have a name at the top, "Group" until you rename it with the pencil beside it.
+  Dragged from that header or from its margins, a group moves as a whole to another column or
+  position; a card inside it is dragged on its own, to reorder it or take it out of the group.
+  A group left with a single card stops being a group, and groups never nest. They live in
+  `data/board.json` with the columns (a column lists card and group ids, `groups` holds each
+  group's name and cards), and no hook or agent reads them. An archived card keeps its group.
 - **The pencil** next to the title edits it. The agent writes a card's title once, when it
   creates the card; after that it is yours. Enter or clicking away saves, Escape cancels, an
   empty title restores the agent's one. `update-card.js` ignores `--title` on a card that

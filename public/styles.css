@@ -90,6 +90,31 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
 .card-pr.pr-closed { color: var(--danger); }
 .card-pr.pr-conflict { color: var(--conflict); }
 .card.dragging { opacity: 0.4; }
+.card.merge-target { outline: 2px dashed var(--processing); outline-offset: 2px; }
+
+.group {
+  background: color-mix(in srgb, var(--bg) 55%, var(--panel));
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  padding: 6px 6px 8px;
+  cursor: grab;
+}
+.group.dragging { opacity: 0.4; }
+.group-header { display: flex; align-items: baseline; gap: 4px; padding: 0 4px 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.group-name { overflow-wrap: anywhere; }
+.group-edit { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 4px; font-size: 13px; line-height: 1; opacity: 0; }
+.group:hover > .group-header .group-edit, .group-edit:focus-visible { opacity: 1; }
+.group-edit:hover { color: var(--text); }
+.group-cards { display: flex; flex-direction: column; gap: 8px; min-height: 24px; cursor: default; }
+.group-name-input {
+  flex: 1;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--processing);
+  border-radius: 4px;
+  padding: 1px 6px;
+}
 .card.pending { font-style: italic; }
 .card.status-processing { border-left-color: var(--processing); }
 .card.status-ready { border-left-color: var(--ready); }
