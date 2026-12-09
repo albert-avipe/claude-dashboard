@@ -33,11 +33,9 @@ const args = parseArgs(process.argv.slice(2));
 if (!validId(args.id)) fail('invalid or missing session_id');
 
 const existing = readCard(args.id);
-// The title belongs to the user once the card exists: the agent sets it only on creation.
-const title = existing ? existing.title : (args.title ?? '').trim();
-if (existing && args.title !== undefined) {
-  process.stderr.write('update-card: --title ignored, the card already has one and only the user edits it\n');
-}
+// The agent may replace its own title, written before it knew what the work was about. A title the
+// user edits on the board lives in board.json and is shown instead, whatever this one says.
+const title = (args.title ?? (existing && existing.title) ?? '').trim();
 const description = (args.description ?? (existing && existing.description) ?? '').trim();
 
 if (!title) fail('--title is required when the card is created');

@@ -36,7 +36,10 @@ Three local pieces, no dependencies beyond Node:
    Subagents never touch the board. In plan mode the card is not requested.
 3. **A global instruction** in `~/.claude/CLAUDE.md`: in its first response, every agent
    creates its card with a title and a description; afterwards it runs `bin/update-card.js`
-   only when the description no longer fits or a new pull request appears. Title and
+   only when the title or description no longer says what the work is about, a new pull request
+   appears, or the conversation starts on a ticket the card does not show. A title names what the
+   work is about and never carries a ticket key or pull request number, which the card shows in
+   fields of their own. Title and
    description are written in the user's configured Claude language. The prompt and `Stop`
    hooks repeat these rules in every message, reading the language from
    `~/.claude/settings.json`, so a session that started before the instruction existed still
@@ -89,10 +92,11 @@ the description, the worktree and the time of the last update. On a card:
   A group left with a single card stops being a group, and groups never nest. They live in
   `data/board.json` with the columns (a column lists card and group ids, `groups` holds each
   group's name and cards), and no hook or agent reads them. An archived card keeps its group.
-- **The pencil** next to the title edits it. The agent writes a card's title once, when it
-  creates the card; after that it is yours. Enter or clicking away saves, Escape cancels, an
-  empty title restores the agent's one. `update-card.js` ignores `--title` on a card that
-  already exists.
+- **The pencil** next to the title edits it. Enter or clicking away saves, Escape cancels, an
+  empty title restores the agent's one. Your title is kept apart from the agent's (in
+  `data/board.json`) and shown instead of it, so the agent can still replace its own title,
+  written in its first response, once it knows what the work is about, without ever touching
+  yours.
 - **The notes icon**, top right and always visible, opens a popup to write your own notes,
   saved as you type; Ctrl+Enter (or clicking outside, or Escape) closes it. It is grey while
   there are none and amber once there are. Hovering it switches the card's tooltip to the

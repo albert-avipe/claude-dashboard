@@ -37,7 +37,7 @@ Claude Code: conversations on claude.ai web or in the Chrome extension are out.
 
 | Field | Written by | Changes | Format |
 | --- | --- | --- | --- |
-| Short title | Claude when the card is created; afterwards only the user, on the board | Only when the user edits it | Plain text |
+| Short title | Claude, and the user on the board; the user's title, once edited, is the one shown | When Claude learns what the work is about after creating the card, or the user edits it | Plain text, with no ticket key or pull request number |
 | Short description | Claude | Rarely; a little longer than the title | Plain text |
 | Status | Mechanical (hooks); see §4 | Every turn | One value from a closed list |
 | Repository | Mechanical | Never | Repository name |
@@ -145,9 +145,9 @@ Decisions:
     or position; a card inside it is dragged on its own, to another place in the group or out
     of it. A group left with one card stops being a group. Groups never nest, and they are the
     user's alone: no hook or agent sees them.
-  - **Editing a card's title.** The agent writes the title once, when it creates the card, and
-    never touches it again; from then on only the user changes it, from the board. Clearing
-    the title restores the one the agent wrote.
+  - **Editing a card's title.** The user's title is kept apart from the agent's and shown
+    instead of it, so the agent replacing its own title never changes what the user wrote.
+    Clearing the title restores the agent's.
   - **Writing notes** in the notes popup: free text for the user only, saved automatically.
     The agent never sees them.
 - **Archived** cards cannot be dragged; they sort themselves (by when they were archived, or by
@@ -210,8 +210,9 @@ the notes popup.
 
 In `~/.claude/CLAUDE.md`, an instruction so that every agent:
 
-1. Creates the conversation's card in its first response, with a title and a description. The
-   agent never changes the title afterwards.
+1. Creates the conversation's card in its first response, with a title and a description. If
+   it does not know yet what the work is about, the title is provisional and the agent replaces
+   it once it does; a title the user edited is shown instead of the agent's either way.
 2. Updates the short description **only when it no longer fits** (it should rarely change).
 3. Adds links to new pull requests, if any.
 
