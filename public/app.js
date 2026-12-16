@@ -540,13 +540,13 @@ function startTitleEdit(el) {
     finished = true;
     const value = input.value;
     if (save && value.trim() !== el._data.title) {
-      try {
-        await fetch('/api/title', {
+      await writeThenRefresh(() =>
+        fetch('/api/title', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id: el.dataset.id, title: value }),
-        });
-      } catch {}
+        }),
+      );
     }
     title.replaceChildren(
       titleSpan(save && value.trim() ? value.trim() : el._data.title),
@@ -847,17 +847,23 @@ async function saveColumns() {
 // A refresh that left before a change was saved would paint the board as it was and undo the
 // change on screen for a moment. So while a change is being saved, the refresh in flight is
 // cancelled and no new one starts; once the server confirms, the board is refreshed at once.
+// writeGeneration moves on when a save starts and when it ends, and a refresh that saw it move
+// while it waited is thrown away.
 let pendingWrites = 0;
+let writeGeneration = 0;
 let pollController = null;
 
 async function writeThenRefresh(request) {
   pendingWrites++;
+  writeGeneration++;
   if (pollController) pollController.abort();
+  pollController = null;
   try {
     await request();
   } catch {
   } finally {
     pendingWrites--;
+    writeGeneration++;
     if (pendingWrites === 0) poll();
   }
 }
@@ -969,23 +975,23 @@ function saveNotes({ keepalive = false } = {}) {
   if (!cardId || text === notes.saved) return;
   notes.saved = text;
   notesStatus.textContent = 'Saving…';
-  fetch('/api/notes', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: cardId, notes: text }),
-    keepalive,
-  })
-    .then((response) => {
+  writeThenRefresh(async () => {
+    try {
+      const response = await fetch('/api/notes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: cardId, notes: text }),
+        keepalive,
+      });
       if (!response.ok) throw new Error(String(response.status));
       if (notes.cardId === cardId) notesStatus.textContent = 'Saved';
-      poll();
-    })
-    .catch(() => {
+    } catch {
       if (notes.cardId === cardId) {
         notes.saved = null;
         notesStatus.textContent = 'Not saved, retrying on the next change';
       }
-    });
+    }
+  });
 }
 
 notesInput.addEventListener('input', () => {
@@ -1005,21 +1011,29 @@ window.addEventListener('pagehide', () => saveNotes({ keepalive: true }));
 const STALE_AFTER_MS = 60 * 1000;
 let lastUpdatedAt = 0;
 
+// One refresh at a time: on a slow server the timer would otherwise stack them up, and an older
+// one could land after a newer one. A refresh the server never answers is given up on, so it
+// cannot hold back the next ones.
+const POLL_TIMEOUT_MS = 15 * 1000;
+
 async function poll() {
-  if (pendingWrites > 0) return;
+  if (pendingWrites > 0 || pollController) return;
   const controller = new AbortController();
+  const generation = writeGeneration;
   pollController = controller;
+  const timeout = setTimeout(() => controller.abort(), POLL_TIMEOUT_MS);
   try {
     const response = await fetch('/api/board', { cache: 'no-store', signal: controller.signal });
     if (!response.ok) throw new Error(String(response.status));
     const data = await response.json();
-    if (controller.signal.aborted) return;
+    if (controller.signal.aborted || generation !== writeGeneration) return;
     render(data);
     lastUpdatedAt = Date.now();
     if (!historyPanel.hidden) refreshHistory();
   } catch {
     if (controller.signal.aborted) return;
   } finally {
+    clearTimeout(timeout);
     if (pollController === controller) pollController = null;
   }
   showSyncState();
@@ -1035,8 +1049,15 @@ function showSyncState() {
   syncEl.classList.toggle('stale', stale);
 }
 
+// A text selection dragged from the notes out onto the backdrop ends in a click on the backdrop,
+// so only a press that also started on the backdrop closes the notes.
+let backdropPressed = false;
+notesModal.addEventListener('pointerdown', (event) => {
+  backdropPressed = event.target === notesModal;
+});
 notesModal.addEventListener('click', (event) => {
-  if (event.target === notesModal) closeNotes();
+  if (backdropPressed && event.target === notesModal) closeNotes();
+  backdropPressed = false;
 });
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;

@@ -98,8 +98,9 @@ the description, the worktree and the time of the last update. On a card:
   written in its first response, once it knows what the work is about, without ever touching
   yours.
 - **The notes icon**, top right and always visible, opens a popup to write your own notes,
-  saved as you type; Ctrl+Enter (or clicking outside, or Escape) closes it. It is grey while
-  there are none and amber once there are. Hovering it switches the card's tooltip to the
+  saved as you type; Ctrl+Enter (or clicking outside, or Escape) closes it; a text selection
+  dragged out of the popup does not count as clicking outside. It is grey while there are none
+  and amber once there are. Hovering it switches the card's tooltip to the
   notes themselves (the first 1,500 characters); moving back onto the card brings the usual
   tooltip back.
 - **The PR icons**, bottom right, one per pull request. Each shows the first of these that

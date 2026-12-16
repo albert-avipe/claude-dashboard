@@ -155,6 +155,8 @@ Decisions:
   like the Claude app's sidebar: one group per day for the last week (Today, Yesterday, Oct 5…)
   and the rest under Older. Their title can
   still be edited.
+- A move, a title or a note shows at once and stays on screen while it is saved, even when the
+  server is slow to answer: a board refresh that left before the save finished is thrown away.
 - Column, position, groups, edited titles and notes persist across page reloads. A card whose
   session is archived keeps its group and goes back to it if the session is unarchived.
 - A card in *Ready* or *Waiting* is highlighted when its status changed after the user last
