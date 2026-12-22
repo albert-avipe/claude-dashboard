@@ -53,7 +53,8 @@ function mergeInstruction() {
     next = `${current.trimEnd()}\n\n${section}\n`;
   } else {
     const rest = current.slice(start + MARKER.length);
-    const nextHeading = rest.search(/\n## /);
+    // The section ends at the next heading of its level or above, so what follows it survives.
+    const nextHeading = rest.search(/\n#{1,2} /);
     const end = nextHeading === -1 ? current.length : start + MARKER.length + nextHeading;
     next = `${current.slice(0, start)}${section}\n${current.slice(end).replace(/^\n+/, '\n')}`;
   }

@@ -1,7 +1,10 @@
 ## Claude Dashboard: keep the session card current
 Every Claude Code session on this machine has a card on a local dashboard
 (`{{REPO}}`). A hook injects a `[claude-dashboard] session_id=...` line into each prompt with
-the exact command to run. Not in plan mode, not inside subagents.
+the exact command to run. Not inside subagents. In plan mode, where you cannot run a command that
+writes, that line asks instead for a `<!-- claude-dashboard ... -->` comment as the first line of
+the plan you present with ExitPlanMode, and a hook writes the card from it; the rules below apply
+to it the same.
 
 - **Creating the card**: in the first response of a conversation, run
   `node "{{REPO}}/bin/update-card.js" <session_id> --title "<text>" --description "<text>"`,

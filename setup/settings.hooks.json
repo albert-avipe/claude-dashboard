@@ -21,6 +21,12 @@
         "hooks": [
           { "type": "command", "command": "node", "args": ["{{REPO}}/hooks/waiting.js"], "async": true, "timeout": 10 }
         ]
+      },
+      {
+        "matcher": "ExitPlanMode",
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["{{REPO}}/hooks/plan-card.js"], "timeout": 10 }
+        ]
       }
     ],
     "PermissionRequest": [

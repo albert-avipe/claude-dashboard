@@ -29,11 +29,20 @@ Three local pieces, no dependencies beyond Node:
    | `UserPromptSubmit` | `hooks/user-prompt-submit.js` | Creates the card, sets *Processing*, tells the agent its `session_id` and what the card needs |
    | `UserPromptSubmit` | `hooks/start-server.js` | Starts the server if it is not running (in the background, the prompt does not wait) |
    | `PreToolUse` (`AskUserQuestion`), `PermissionRequest`, `Notification` (`permission_prompt`) | `hooks/waiting.js` | Sets *Waiting* |
+   | `PreToolUse` (`ExitPlanMode`) | `hooks/plan-card.js` | Writes the card from the plan being presented, before the approval dialog shows |
    | `PostToolUse`, `PostToolUseFailure` | `hooks/resume.js` | Back to *Processing* if it was *Waiting* |
    | `Stop` | `hooks/stop.js` | Sets *Ready* or *Background task* (the watch Claude Code arms on a published Artifact does not count), keeping the background tasks it was told about in the state file; if the card does not exist yet, blocks the stop once and asks the agent to create it |
    | `SessionEnd` | `hooks/session-end.js` | Sets *Ready* |
 
-   Subagents never touch the board. In plan mode the card is not requested.
+   Subagents never touch the board. In plan mode the agent cannot run anything that writes, so the
+   prompt hook asks it instead to open the plan it presents with a comment,
+   `<!-- claude-dashboard title="..." description="..." ticket="ABC-123" -->`, and
+   `hooks/plan-card.js` writes the card from it and takes the comment out of the plan the user
+   reads: out of the session's plan file, which the plan dialog shows, and out of the tool call
+   (with the `ask` permission decision, so approving the plan stays with the user). A plan without
+   the comment, on a card that has no title yet, gets a provisional one from the plan's first
+   heading (without "Plan:" or any ticket key) and its first paragraph; the agent replaces it once
+   it leaves plan mode.
 3. **A global instruction** in `~/.claude/CLAUDE.md`: in its first response, every agent
    creates its card with a title and a description; afterwards it runs `bin/update-card.js`
    only when the title or description no longer says what the work is about, a new pull request

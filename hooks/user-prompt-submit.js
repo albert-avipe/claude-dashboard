@@ -1,6 +1,6 @@
 'use strict';
 const path = require('path');
-const { cardInstruction } = require('../lib/card-command');
+const { cardInstruction, planCardInstruction } = require('../lib/card-command');
 const { readHookInput, run } = require('../lib/hook-input');
 const { ensureState, readState, writeState } = require('../lib/state');
 const { findHostSession } = require('../lib/desktop-sessions');
@@ -50,6 +50,6 @@ run(() => {
   }
   writeState(id, patch);
 
-  if (input.permission_mode === 'plan') return;
-  process.stdout.write(`[claude-dashboard] session_id=${id}. ${cardInstruction(id)}\n`);
+  const instruction = input.permission_mode === 'plan' ? planCardInstruction(id) : cardInstruction(id);
+  process.stdout.write(`[claude-dashboard] session_id=${id}. ${instruction}\n`);
 });

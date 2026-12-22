@@ -231,6 +231,7 @@ Claude Code hooks do the mechanical part and watch the part that depends on the 
 | --- | --- |
 | The user sends a prompt | Creates the card if it does not exist (with the content of §3.1); sets *Processing*. In the background, starts the server if it is down. |
 | Claude asks for input (question or permission) | Sets *Waiting*. |
+| Claude presents a plan in plan mode | Writes the card from the plan, before the user is asked to approve it: from the comment the agent opens the plan with (title, description, tickets), or, with no comment and no title on the card yet, a provisional title from the plan's first heading. The comment is taken out of the plan the user reads (the session's plan file and the tool call), and approving the plan stays with the user. In plan mode the agent cannot run the script, and the stop is never blocked. |
 | Claude ends its response | Applies the logic of §4: *Background task* or *Ready*. **If the card does not exist yet, blocks the stop once and asks the agent to create it**, before it really stops. |
 | The session ends | Sets *Ready*. |
 

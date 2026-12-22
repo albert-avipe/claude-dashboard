@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 'use strict';
 const { validId } = require('../lib/state');
-const { readCard, writeCard, MAX_TICKETS } = require('../lib/card');
+const { updateCard, MAX_TICKETS } = require('../lib/card-update');
 
 const USAGE =
   'Usage: node update-card.js <session_id> [--title <text>] [--description <text>] [--pr <url>]... [--ticket <KEY-123>]...';
-const TICKET_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
 
 function fail(message) {
   process.stderr.write(`update-card: ${message}\n${USAGE}\n`);
@@ -32,28 +31,13 @@ function parseArgs(argv) {
 const args = parseArgs(process.argv.slice(2));
 if (!validId(args.id)) fail('invalid or missing session_id');
 
-const existing = readCard(args.id);
-// The agent may replace its own title, written before it knew what the work was about. A title the
-// user edits on the board lives in board.json and is shown instead, whatever this one says.
-const title = (args.title ?? (existing && existing.title) ?? '').trim();
-const description = (args.description ?? (existing && existing.description) ?? '').trim();
-
-if (!title) fail('--title is required when the card is created');
-if (!description) fail('--description is required when the card is created');
-
-// Tickets are only ever added, in the order they were first passed.
-const tickets = [...(existing ? existing.tickets : [])];
-for (const value of args.tickets) {
-  const key = value.trim().toUpperCase();
-  if (!TICKET_KEY.test(key)) fail(`--ticket must be a ticket key such as ABC-123, got "${value}"`);
-  if (tickets.includes(key)) continue;
-  if (tickets.length >= MAX_TICKETS) {
-    process.stderr.write(`update-card: --ticket ${key} ignored, a card holds at most ${MAX_TICKETS} tickets\n`);
-    continue;
-  }
-  tickets.push(key);
+let result;
+try {
+  result = updateCard(args.id, args);
+} catch (error) {
+  fail(error.message);
 }
-
-const prs = [...new Set([...(existing ? existing.prs : []), ...args.prs])];
-writeCard(args.id, { title, description, prs, tickets, updatedAt: Date.now() });
-console.log(`card updated: ${title}`);
+for (const key of result.ignoredTickets) {
+  process.stderr.write(`update-card: --ticket ${key} ignored, a card holds at most ${MAX_TICKETS} tickets\n`);
+}
+console.log(`card updated: ${result.title}`);
