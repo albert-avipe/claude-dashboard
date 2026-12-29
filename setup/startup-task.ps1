@@ -15,8 +15,10 @@ $conhost = Join-Path $env:WINDIR 'System32\conhost.exe'
 $action = New-ScheduledTaskAction -Execute $conhost -Argument "--headless `"$Node`" `"$server`"" -WorkingDirectory $Repo
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
 # No execution time limit: by default the Task Scheduler stops a task after 72 hours.
+# Priority 4 is a normal process. The default, 7, runs it as a background one (below normal CPU,
+# I/O and memory priority), which under a heavy build stalls every request for seconds or minutes.
 $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
-  -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+  -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -Priority 4
 # Runs as the signed-in user, so the server reads the gh credentials stored for that user.
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
 

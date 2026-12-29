@@ -190,7 +190,9 @@ every process the session starts stays in, detached or not, and closing a sessio
 that to idle ones) ends them all; a process the Task Scheduler starts belongs to no session, so
 it outlives them. The task runs `node server/server.js` through `conhost.exe --headless`, so no
 console window opens, as the signed-in user (the PR poller needs that user's `gh` credentials),
-with no execution time limit (the Task Scheduler stops a task after 72 hours by default). It is
+with no execution time limit (the Task Scheduler stops a task after 72 hours by default) and at
+normal priority (the default runs a task as a background process, whose CPU, disk and memory
+requests wait behind everything else, so a heavy build stalled the board for minutes). It is
 in the Task Scheduler (`taskschd.msc`), Task Scheduler Library, **Claude Dashboard**. Without the
 task (another platform, or a setup that could not register it), the hook launches the server as a
 detached background process, which then dies with the session that launched it until the next
