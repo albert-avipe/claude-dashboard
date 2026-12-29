@@ -84,6 +84,7 @@ h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; t
 .card-pr:hover { filter: brightness(1.4); }
 .card-pr.pr-ok { color: var(--ready); }
 .card-pr.pr-ready { color: var(--ready); }
+.card-pr.pr-draft { color: var(--none); }
 .card-pr.pr-merged { color: var(--background); }
 .card-pr.pr-running { color: var(--waiting); }
 .card-pr.pr-failing { color: var(--danger); }

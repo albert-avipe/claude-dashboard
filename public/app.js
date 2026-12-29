@@ -341,7 +341,7 @@ function updatePullRequestIcons(container, el, card) {
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.draggable = false;
-      link.title = pullRequestLabel(url);
+      link.title = status && status.kind === 'draft' ? `${pullRequestLabel(url)} (draft)` : pullRequestLabel(url);
       link.innerHTML = PR_KIND_ICONS[status && status.kind] || PR_ICON_SVG;
       link.addEventListener('click', (event) => event.stopPropagation());
       // The card's own tooltip would cover the link's, so it steps aside while over a link.

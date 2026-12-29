@@ -114,7 +114,8 @@ function hasNotes(id) {
 }
 
 // The icon of each PR on the card, by priority: 'merged', 'closed', 'running', 'failing',
-// 'conflict' (merge conflicts), 'ready' (ready to merge), 'ok'; 'unknown' when it cannot be read. PRs not checked yet are left out.
+// 'conflict' (merge conflicts), 'ready' (ready to merge), 'draft' (a draft with nothing above to
+// show), 'ok'; 'unknown' when it cannot be read. PRs not checked yet are left out.
 function pullRequestStatus(prs, stored) {
   const result = {};
   for (const url of prs) {
@@ -128,6 +129,7 @@ function pullRequestStatus(prs, stored) {
     else if (status.ci === 'failing') kind = 'failing';
     else if (status.conflicts) kind = 'conflict';
     else if (status.ready) kind = 'ready';
+    else if (status.draft) kind = 'draft';
     result[url] = { kind };
   }
   return result;

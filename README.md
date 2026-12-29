@@ -118,7 +118,8 @@ the description, the worktree and the time of the last update. On a card:
   CI running (yellow; any check still running counts, even if another has already failed),
   CI failed (red), merge conflicts (Octicons' git-compare icon, orange), ready to merge (a
   green check in a circle: open, not a draft, CI green, approved, and GitHub says every branch
-  rule is met), and otherwise the plain icon in green. Hovering one shows the repository and
+  rule is met), and otherwise the plain icon in green, or in grey while the pull request is a
+  draft (its hover then says so). Hovering one shows the repository and
   number; clicking it opens the pull request on GitHub.
 
 A card glows (green for *Ready*, amber for *Waiting*) when Claude has handed the turn back
