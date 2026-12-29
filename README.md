@@ -116,7 +116,8 @@ the description, the worktree and the time of the last update. On a card:
 - **The PR icons**, bottom right, one per pull request. Each shows the first of these that
   applies: merged (purple), closed without merging (GitHub's closed pull request icon, red),
   CI running (yellow; any check still running counts, even if another has already failed),
-  CI failed (red), merge conflicts (Octicons' git-compare icon, orange), ready to merge (a
+  CI failed (red; only the latest run of each check counts, as on the pull request's page, so a
+  run cancelled because a newer one replaced it does not), merge conflicts (Octicons' git-compare icon, orange), ready to merge (a
   green check in a circle: open, not a draft, CI green, approved, and GitHub says every branch
   rule is met), and otherwise the plain icon in green, or in grey while the pull request is a
   draft (its hover then says so). Hovering one shows the repository and
