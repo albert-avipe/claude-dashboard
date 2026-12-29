@@ -1,7 +1,6 @@
 'use strict';
 const { BOARD_FILE, CONFIG_FILE } = require('../lib/paths');
-const fs = require('fs');
-const { atomicWrite, readJson, readText } = require('../lib/fsutil');
+const { atomicWrite, readJson, readText, fileSize, removeFile } = require('../lib/fsutil');
 const { listStateIds, readState, removeSession, validId, notesFile } = require('../lib/state');
 const { readCard } = require('../lib/card');
 const { archivedSet, isDeleted } = require('../lib/desktop-sessions');
@@ -111,11 +110,7 @@ function appLink(hostSessionId) {
 }
 
 function hasNotes(id) {
-  try {
-    return fs.statSync(notesFile(id)).size > 0;
-  } catch {
-    return false;
-  }
+  return fileSize(notesFile(id)) > 0;
 }
 
 // The icon of each PR on the card, by priority: 'merged', 'closed', 'running', 'failing',
@@ -300,9 +295,7 @@ function saveNotes(id, notes) {
   if (notes.trim()) {
     atomicWrite(notesFile(id), notes);
   } else {
-    try {
-      fs.unlinkSync(notesFile(id));
-    } catch {}
+    removeFile(notesFile(id));
   }
 }
 

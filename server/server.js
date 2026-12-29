@@ -2,11 +2,13 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { ROOT, PORT } = require('../lib/paths');
-const { buildBoard, saveColumns, saveGroupName, saveTitle, saveNotes, markSeen, markUnseen, getNotes, getHistory } = require('./board');
+const { ROOT, PORT, DATA, appStoreRoots } = require('../lib/paths');
+const { saveColumns, saveGroupName, saveTitle, saveNotes, markSeen, markUnseen, getNotes, getHistory } = require('./board');
 const { APP_ID } = require('../lib/server-probe');
 const { startPullRequestPoller, refreshPullRequest } = require('./pr-poller');
 const { startArchiveWatcher } = require('./archive-watcher');
+const { startWatching } = require('./watch');
+const { currentBoard, rebuildBoard, boardChanged, onBoardChange, startLiveBoard } = require('./live-board');
 
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const MAX_BODY = 1024 * 1024;
@@ -35,6 +37,40 @@ function send(res, status, body, type = 'application/json; charset=utf-8') {
 
 function sendJson(res, status, value) {
   send(res, status, JSON.stringify(value));
+}
+
+// Open pages get the board pushed through a Server-Sent Events stream: once when they connect,
+// then each time it changes. The ping lets a page tell a quiet board from a server that stopped
+// answering.
+const PING_MS = 15 * 1000;
+// A page that stops reading (a frozen tab) would make the server buffer every board for it.
+const MAX_STREAM_BACKLOG = 8 * 1024 * 1024;
+const streams = new Set();
+
+function pushToStreams(event, data) {
+  for (const res of streams) {
+    if (res.writableLength > MAX_STREAM_BACKLOG) {
+      streams.delete(res);
+      res.destroy();
+      continue;
+    }
+    res.write(`event: ${event}\ndata: ${data}\n\n`);
+  }
+}
+
+function openEventStream(req, res) {
+  const board = currentBoard();
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-store',
+    Connection: 'keep-alive',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  streams.add(res);
+  const close = () => streams.delete(res);
+  req.on('close', close);
+  res.on('error', close);
+  res.write(`event: board\ndata: ${board}\n\n`);
 }
 
 function hostAllowed(req) {
@@ -75,7 +111,8 @@ async function handle(req, res) {
   const { pathname } = new URL(req.url, 'http://localhost');
 
   if (req.method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { app: APP_ID });
-  if (req.method === 'GET' && pathname === '/api/board') return sendJson(res, 200, buildBoard());
+  if (req.method === 'GET' && pathname === '/api/board') return send(res, 200, currentBoard());
+  if (req.method === 'GET' && pathname === '/api/events') return openEventStream(req, res);
   if (req.method === 'GET' && pathname === '/api/history') return sendJson(res, 200, getHistory());
 
   const notesMatch = /^\/api\/notes\/([A-Za-z0-9_-]+)$/.exec(pathname);
@@ -109,8 +146,15 @@ async function handle(req, res) {
     }
     try {
       await writes[pathname](JSON.parse(await readBody(req)));
+      // Built before answering, so a page that reads the board after this reply sees its change.
+      try {
+        rebuildBoard();
+      } catch {
+        boardChanged();
+      }
       return sendJson(res, 200, { ok: true });
     } catch (error) {
+      boardChanged();
       return sendJson(res, 400, { error: error.message });
     }
   }
@@ -130,6 +174,10 @@ server.on('error', (error) => {
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`Claude Dashboard on http://127.0.0.1:${PORT}`);
+  startWatching([DATA, ...appStoreRoots()], boardChanged);
+  onBoardChange((board) => pushToStreams('board', board));
+  setInterval(() => pushToStreams('ping', '{}'), PING_MS).unref();
+  startLiveBoard();
   startPullRequestPoller();
   startArchiveWatcher();
 });

@@ -80,7 +80,8 @@ and the **Archived** section, grouped by the day each card was archived for the 
 session was archived, so the server watches its archive list every 10 seconds and records, in
 `data/archived-at.json`, the time the list changed to include each session (also right for one
 archived while the server was down). Sessions already archived when the watcher first ran use
-their last activity instead. It refreshes itself every 2 seconds.
+their last activity instead. The page updates itself: the server pushes the board when it
+changes (see The server); while that push is down the page asks for it every 2 seconds.
 
 Each card shows its title, repository (a link to its web page), branch and, when there is one,
 its tickets, one after another: each key opens its ticket in Jira (see `ticketUrl` below), and a
@@ -177,6 +178,18 @@ only ever adds tickets, and ignores any beyond the fifth.
 
 ## The server
 
+It keeps in memory what it reads from `data/` and from the desktop app's session store, and
+watches both folders: a change there drops what it kept about that file and rebuilds the board
+(within about 200 ms), which it then pushes to every open page through a Server-Sent Events
+stream (`/api/events`), with a ping every 15 seconds. `GET /api/board` answers from memory. A
+change the watch misses is still caught: everything is read again at least every 30 seconds
+(every 3 seconds outside the watched folders) and the board is rebuilt every 5 seconds. Each
+board carries the server process's id, a version and its build time, so the page ignores one that
+arrives after a newer one, also across a restart. The page polls only while the stream is down
+or silent for 40 seconds (the server crashed, is starting again, or stopped answering), and keeps
+reconnecting meanwhile; a board pushed while one of its changes is being saved waits until the
+save is confirmed, so it cannot undo the change on screen.
+
 You normally never start it yourself. `hooks/start-server.js` runs whenever any Claude Code
 session starts or resumes, and on every prompt. It asks port 7777 who is there: the server
 answers on `/api/health` with its own name, so the hook tells the dashboard apart from any
@@ -265,7 +278,8 @@ bin/        update-card.js (the agent's tool), ensure-server.js, stop-server.js,
 hooks/      one script per Claude Code event
 lib/        shared code: paths, state, cards, history, git, desktop app store, server probe, PR status, startup task, background tasks
 server/     server.js (HTTP), board.js (reconciliation and columns), forks.js (rewound sessions),
-            archive-watcher.js (archive times), pr-poller.js (PR state)
+            archive-watcher.js (archive times), pr-poller.js (PR state), live-board.js (the board
+            kept built and pushed), watch.js (folder watches that keep the read cache current)
 public/     the page: index.html, app.js, styles.css, favicon.svg
 setup/      settings.hooks.json, CLAUDE.md.section.md, apply.js, startup-task.ps1, config.example.json
 data/       conversation data (not in git)

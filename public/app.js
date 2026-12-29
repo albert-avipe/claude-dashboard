@@ -1011,9 +1011,50 @@ window.addEventListener('pagehide', () => saveNotes({ keepalive: true }));
 const STALE_AFTER_MS = 60 * 1000;
 let lastUpdatedAt = 0;
 
+// The board on screen: which server process built it, its version there and when it was built.
+// Within one process the version orders boards; across a restart the build time does.
+let shown = { bootId: null, version: 0, builtAt: 0 };
+// A pushed board that arrived while a change was being saved or a refresh was out, looked at once
+// those are done: it may predate the change and would undo it on screen for a moment.
+let heldBoard = null;
+
+function isOlder(board, than) {
+  if (!than.bootId) return false;
+  return board.bootId === than.bootId ? board.version < than.version : board.builtAt < than.builtAt;
+}
+
+function isNewer(board, than) {
+  if (!than.bootId) return true;
+  return board.bootId === than.bootId ? board.version > than.version : board.builtAt > than.builtAt;
+}
+
+function showBoard(board) {
+  render(board);
+  shown = { bootId: board.bootId, version: board.version, builtAt: board.builtAt };
+  lastUpdatedAt = Date.now();
+  if (!historyPanel.hidden) refreshHistory();
+  showSyncState();
+}
+
+function offerBoard(board) {
+  if (!isNewer(board, shown)) return;
+  if (pendingWrites > 0 || pollController) {
+    if (!heldBoard || isNewer(board, heldBoard)) heldBoard = board;
+    return;
+  }
+  showBoard(board);
+}
+
+function releaseHeldBoard() {
+  const board = heldBoard;
+  heldBoard = null;
+  if (board) offerBoard(board);
+}
+
 // One refresh at a time: on a slow server the timer would otherwise stack them up, and an older
 // one could land after a newer one. A refresh the server never answers is given up on, so it
-// cannot hold back the next ones.
+// cannot hold back the next ones. A refresh shows the board even when it is the version on
+// screen: after a save the server refused, that puts back what the page had changed ahead of it.
 const POLL_TIMEOUT_MS = 15 * 1000;
 
 async function poll() {
@@ -1027,17 +1068,88 @@ async function poll() {
     if (!response.ok) throw new Error(String(response.status));
     const data = await response.json();
     if (controller.signal.aborted || generation !== writeGeneration) return;
-    render(data);
-    lastUpdatedAt = Date.now();
-    if (!historyPanel.hidden) refreshHistory();
+    if (!isOlder(data, shown)) showBoard(data);
   } catch {
-    if (controller.signal.aborted) return;
   } finally {
     clearTimeout(timeout);
     if (pollController === controller) pollController = null;
+    showSyncState();
+    releaseHeldBoard();
   }
-  showSyncState();
 }
+
+// The server pushes the board when it changes, and a ping every 15 seconds. While that stream is
+// up the page does not poll; when it drops, or goes silent because the server stopped answering,
+// the page polls as it always did and keeps trying to reconnect, so a server that crashes and is
+// started again is picked up either way.
+const STREAM_SILENT_MS = 40 * 1000;
+const STREAM_RETRY_MIN_MS = 1000;
+const STREAM_RETRY_MAX_MS = 10 * 1000;
+let stream = null;
+let streamAliveAt = 0;
+let streamWatchdog = null;
+let streamRetry = null;
+let streamRetryMs = STREAM_RETRY_MIN_MS;
+
+function closeStream() {
+  clearTimeout(streamWatchdog);
+  clearTimeout(streamRetry);
+  if (stream) stream.close();
+  stream = null;
+  streamAliveAt = 0;
+}
+
+function armStreamWatchdog() {
+  clearTimeout(streamWatchdog);
+  streamWatchdog = setTimeout(connectStream, STREAM_SILENT_MS);
+}
+
+function connectStream() {
+  closeStream();
+  const source = new EventSource('/api/events');
+  stream = source;
+  armStreamWatchdog();
+  const heard = () => {
+    if (stream !== source) return false;
+    streamAliveAt = Date.now();
+    streamRetryMs = STREAM_RETRY_MIN_MS;
+    armStreamWatchdog();
+    lastUpdatedAt = streamAliveAt;
+    return true;
+  };
+  source.addEventListener('board', (event) => {
+    if (!heard()) return;
+    let board;
+    try {
+      board = JSON.parse(event.data);
+    } catch {
+      return;
+    }
+    offerBoard(board);
+    showSyncState();
+  });
+  source.addEventListener('ping', () => {
+    if (heard()) showSyncState();
+  });
+  // The browser would retry on its own, but not after every kind of failure; this always does.
+  source.addEventListener('error', () => {
+    if (stream !== source) return;
+    closeStream();
+    streamRetry = setTimeout(connectStream, streamRetryMs);
+    streamRetryMs = Math.min(streamRetryMs * 2, STREAM_RETRY_MAX_MS);
+  });
+}
+
+function streamHealthy() {
+  return stream !== null && streamAliveAt > 0 && Date.now() - streamAliveAt < STREAM_SILENT_MS;
+}
+
+// A laptop that slept may come back with a stream that looks open and carries nothing.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || streamHealthy()) return;
+  connectStream();
+  poll();
+});
 
 // Runs on its own timer as well as after each poll, so the label turns stale even when every
 // request to the server is failing.
@@ -1170,5 +1282,8 @@ document.addEventListener(
 
 buildColumns();
 poll();
-setInterval(poll, POLL_MS);
+connectStream();
+setInterval(() => {
+  if (!streamHealthy()) poll();
+}, POLL_MS);
 setInterval(showSyncState, 1000);

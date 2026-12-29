@@ -204,7 +204,11 @@ All four columns are as tall as the tallest one.
 
 The page **refreshes on its own** while it is open: a new card or a status change shows up
 within a few seconds without pressing F5. A refresh never loses the scroll position nor closes
-the notes popup.
+the notes popup. The server pushes the board when it changes instead of the page asking for it
+every few seconds, and a request does not read every file again: it answers from what the
+server keeps in memory, so the board stays fast with hundreds of cards and a busy machine. When
+the push is down (the server crashed or is starting again) the page falls back to asking, and
+picks the push up again once the server is back.
 
 ## 6. Automation
 
